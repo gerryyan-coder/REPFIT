@@ -817,9 +817,11 @@
   function renderHeader(user, Store, pendingReviews) {
     const esc = Store.escapeHtml;
 
+    // PERBAIKAN: Gunakan fungsi Logo.render yang memang tersedia di logo.js
     const logoSvg =
-      window.REPFIT && window.REPFIT.Logo
-        ? window.REPFIT.Logo.compact({ size: 32 })
+      window.REPFIT && window.REPFIT.Logo &&
+      typeof window.REPFIT.Logo.render === 'function'
+        ? window.REPFIT.Logo.render('compact', { size: 32 })
         : `
           <div class="w-8 h-8 rounded-xl bg-[#A5D65E]/12 border border-[#A5D65E]/30 flex items-center justify-center font-display font-bold text-sm text-[#A5D65E]">
             RF
