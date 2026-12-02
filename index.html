@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id" data-theme="dark" data-glass="on">
 <head>
@@ -6,12 +7,18 @@
   <meta name="theme-color" content="#0E100E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
   <title>REPFIT — TRAIN. TRACK. IMPROVE.</title>
+
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23101110'/%3E%3Crect x='10' y='27' width='4' height='10' rx='1.5' fill='%23A5D65E'/%3E%3Cpath d='M16 18h18c7.2 0 12 4.1 12 10.2 0 4.5-2.6 7.8-7 9.3L47 48h-8.4l-7-9.6H23.5V48H16V18zm7.5 6.4v7.8h9.6c3.2 0 5.2-1.5 5.2-3.9s-2-3.9-5.2-3.9h-9.6z' fill='%23A5D65E'/%3E%3Crect x='49' y='25' width='5' height='10' rx='1.5' fill='%23A5D65E'/%3E%3C/svg%3E" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <script src="https://cdn.tailwindcss.com"></script>
+
   <script>
     tailwind.config = {
       darkMode: ['selector', '[data-theme="dark"]'],
@@ -33,19 +40,28 @@
       }
     };
   </script>
+
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body class="font-sans antialiased min-h-screen transition-colors duration-200">
+
   <!-- Main Application Mount -->
   <div id="app" class="min-h-screen w-full relative z-10"></div>
 
   <!-- Global Modal / Dialog Portal -->
   <div id="modal-root" class="relative z-50"></div>
 
-  <!-- Toast Notification Container (iOS Dynamic Pill Style) -->
+  <!-- Toast Notification Container -->
   <div id="toast-root" class="fixed top-4 inset-x-4 sm:inset-x-auto sm:right-5 z-[100] flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
 
-  <!-- Modular REPFIT Application Scripts -->
+  <!-- SUPABASE LIBRARY -->
+  <script defer src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+  <!-- SUPABASE CONNECTION -->
+  <script defer src="supabase.js"></script>
+
+  <!-- REPFIT APPLICATION SCRIPTS -->
   <script defer src="logo.js"></script>
   <script defer src="i18n.js"></script>
   <script defer src="store.js"></script>
@@ -55,5 +71,6 @@
   <script defer src="clientApp.js"></script>
   <script defer src="coachApp.js"></script>
   <script defer src="main.js"></script>
+
 </body>
 </html>
