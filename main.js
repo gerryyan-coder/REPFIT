@@ -1,70 +1,156 @@
+
 (function () {
+  'use strict';
+
   window.REPFIT = window.REPFIT || {};
 
   function applyTheme(theme, liquidGlass) {
     const resolved =
       theme === 'system'
-        ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
           ? 'dark'
           : 'light'
         : theme || 'dark';
+
     document.documentElement.setAttribute('data-theme', resolved);
 
     if (typeof liquidGlass === 'boolean') {
-      document.documentElement.setAttribute('data-glass', liquidGlass ? 'on' : 'off');
+      document.documentElement.setAttribute(
+        'data-glass',
+        liquidGlass ? 'on' : 'off'
+      );
     }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
+
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolved === 'dark' ? '#0E100E' : '#EEF1ED');
+      metaTheme.setAttribute(
+        'content',
+        resolved === 'dark' ? '#0E100E' : '#EEF1ED'
+      );
     }
   }
 
-  window.REPFIT.Theme = { apply: applyTheme };
+  window.REPFIT.Theme = {
+    apply: applyTheme
+  };
 
   function rerender() {
     const root = document.getElementById('app');
     const modalRoot = document.getElementById('modal-root');
+
     if (!root) return;
 
     const Store = window.REPFIT.Store;
+
+    if (!Store) {
+      console.error('REPFIT: Store belum tersedia.');
+      return;
+    }
+
     const user = Store.getCurrentUser();
-    const prefs = Store.getPreferences ? Store.getPreferences() : { theme: 'dark', liquidGlass: true };
-    applyTheme(prefs.theme || 'dark', prefs.liquidGlass !== false);
+
+    const prefs = Store.getPreferences
+      ? Store.getPreferences()
+      : { theme: 'dark', liquidGlass: true };
+
+    applyTheme(
+      prefs.theme || 'dark',
+      prefs.liquidGlass !== false
+    );
 
     if (!user) {
       if (modalRoot) modalRoot.innerHTML = '';
-      window.REPFIT.Auth.render(root);
+
+      if (window.REPFIT.Auth) {
+        window.REPFIT.Auth.render(root);
+      }
+
       return;
     }
 
     if (user.role === 'coach') {
       if (modalRoot) modalRoot.innerHTML = '';
-      window.REPFIT.CoachApp.render(root, user);
+
+      if (window.REPFIT.CoachApp) {
+        window.REPFIT.CoachApp.render(root, user);
+      }
     } else {
-      window.REPFIT.ClientApp.render(root, user);
+      if (window.REPFIT.ClientApp) {
+        window.REPFIT.ClientApp.render(root, user);
+      }
     }
   }
 
-  window.REPFIT.Main = { rerender };
+  window.REPFIT.Main = {
+    rerender
+  };
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async function () {
     const Store = window.REPFIT.Store;
-    const prefs = Store.getPreferences ? Store.getPreferences() : { theme: 'dark', liquidGlass: true };
-    applyTheme(prefs.theme || 'dark', prefs.liquidGlass !== false);
 
-    if (window.matchMedia) {
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-        const p = Store.getPreferences ? Store.getPreferences() : { theme: 'dark', liquidGlass: true };
-        if (p.theme === 'system') applyTheme('system', p.liquidGlass !== false);
-      });
+    if (!Store) {
+      console.error('REPFIT: Store tidak ditemukan.');
+      return;
     }
 
-    Store.subscribe(() => {
+    // Terapkan tema sebelum aplikasi ditampilkan
+    const prefs = Store.getPreferences
+      ? Store.getPreferences()
+      : { theme: 'dark', liquidGlass: true };
+
+    applyTheme(
+      prefs.theme || 'dark',
+      prefs.liquidGlass !== false
+    );
+
+    // Pantau perubahan tema sistem
+    if (window.matchMedia) {
+      const mediaQuery = window.matchMedia(
+        '(prefers-color-scheme: dark)'
+      );
+
+      const handleThemeChange = function () {
+        const currentPrefs = Store.getPreferences
+          ? Store.getPreferences()
+          : { theme: 'dark', liquidGlass: true };
+
+        if (currentPrefs.theme === 'system') {
+          applyTheme(
+            'system',
+            currentPrefs.liquidGlass !== false
+          );
+        }
+      };
+
+      if (mediaQuery.addEventListener) {
+        mediaQuery.addEventListener('change', handleThemeChange);
+      } else if (mediaQuery.addListener) {
+        mediaQuery.addListener(handleThemeChange);
+      }
+    }
+
+    // Pulihkan sesi Supabase sebelum menampilkan aplikasi
+    try {
+      if (typeof Store.restoreSupabaseSession === 'function') {
+        await Store.restoreSupabaseSession();
+      }
+    } catch (error) {
+      console.error(
+        'REPFIT: Pemulihan sesi Supabase gagal:',
+        error
+      );
+    }
+
+    // Dengarkan perubahan data setelah pemulihan sesi selesai
+    Store.subscribe(function () {
       rerender();
     });
 
+    // Tampilkan halaman sesuai status login dan role pengguna
     rerender();
+
+    console.log('REPFIT: Aplikasi berhasil diinisialisasi.');
   });
 })();
-
