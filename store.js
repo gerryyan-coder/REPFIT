@@ -840,9 +840,10 @@
   function getSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch (e) {
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      console.error('REPFIT: Gagal membaca sesi login:', error);
+      localStorage.removeItem(SESSION_KEY);
       return null;
     }
   }
@@ -850,20 +851,100 @@
   function setSession(user) {
     if (!user) {
       localStorage.removeItem(SESSION_KEY);
-    } else {
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ id: user.id, name: user.name, email: user.email, role: user.role })
-      );
+      notify();
+      return;
     }
-    notify();
+
+    const normalizedUser = {
+      id: user.id,
+      name: user.name || user.full_name || 'REPFIT User',
+      email: user.email || '',
+      role: user.role || 'client',
+      createdAt: user.createdAt || user.created_at || new Date().toISOString()
+    };
+
+    // Simpan sesi terlebih dahulu
+    localStorage.setItem(SESSION_KEY, JSON.stringify(normalizedUser));
+
+    // Perbarui data pengguna
+    updateState((draft) => {
+      const index = draft.users.findIndex(
+        (u) => u.id === normalizedUser.id
+      );
+
+      if (index >= 0) {
+        draft.users[index] = {
+          ...draft.users[index],
+          ...normalizedUser
+        };
+      } else {
+        draft.users.push({
+          ...normalizedUser,
+          ...(normalizedUser.role === 'coach'
+            ? { ptConfig: createDefaultPtConfig(false) }
+            : {})
+        });
+      }
+    });
   }
 
   function getCurrentUser() {
     const sess = getSession();
     if (!sess) return null;
-    const s = getState();
-    return s.users.find((u) => u.id === sess.id) || null;
+
+    return getState().users.find((u) => u.id === sess.id) || null;
+  }
+
+  // Mengembalikan sesi login Supabase ketika aplikasi dibuka ulang
+  async function restoreSupabaseSession() {
+    try {
+      const client = window.supabaseClient;
+
+      if (!client) {
+        console.error('REPFIT: Supabase Client belum tersedia.');
+        return null;
+      }
+
+      const { data: sessionData, error: sessionError } =
+        await client.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      const authUser = sessionData.session?.user;
+
+      // Tidak menghapus sesi demo apabila tidak ada sesi Supabase
+      if (!authUser) return null;
+
+      const { data: profile, error: profileError } = await client
+        .from('profiles')
+        .select('id, full_name, email, role, created_at')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (!profile) {
+        console.error('REPFIT: Profil pengguna tidak ditemukan.');
+        return null;
+      }
+
+      const user = {
+        id: profile.id,
+        name: profile.full_name || authUser.email || 'REPFIT User',
+        email: profile.email || authUser.email || '',
+        role: profile.role || 'client',
+        createdAt: profile.created_at || new Date().toISOString()
+      };
+
+      setSession(user);
+
+      console.log('REPFIT: Sesi Supabase berhasil dipulihkan.');
+      return user;
+
+    } catch (error) {
+      console.error('REPFIT: Gagal memulihkan sesi:', error);
+      return null;
+    }
   }
 
   function ensureClientProfile(user) {
@@ -974,6 +1055,7 @@
     getSession,
     setSession,
     getCurrentUser,
+    restoreSupabaseSession,
     ensureClientProfile,
     createDefaultClientProfile,
     createDefaultPtConfig,
