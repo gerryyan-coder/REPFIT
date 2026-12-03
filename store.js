@@ -848,9 +848,18 @@
     }
   }
 
-  function setSession(user) {
+    function setSession(user) {
     if (!user) {
       localStorage.removeItem(SESSION_KEY);
+
+      // Akhiri sesi Supabase juga saat pengguna logout dari aplikasi.
+      const client = window.supabaseClient;
+      if (client && client.auth) {
+        client.auth.signOut().catch((error) => {
+          console.error('REPFIT: Gagal mengakhiri sesi Supabase:', error);
+        });
+      }
+
       notify();
       return;
     }
@@ -863,10 +872,8 @@
       createdAt: user.createdAt || user.created_at || new Date().toISOString()
     };
 
-    // Simpan sesi terlebih dahulu
     localStorage.setItem(SESSION_KEY, JSON.stringify(normalizedUser));
 
-    // Perbarui data pengguna
     updateState((draft) => {
       const index = draft.users.findIndex(
         (u) => u.id === normalizedUser.id
@@ -896,11 +903,12 @@
   }
 
   // Mengembalikan sesi login Supabase ketika aplikasi dibuka ulang
+    // Mengembalikan sesi login Supabase ketika aplikasi dibuka ulang
   async function restoreSupabaseSession() {
     try {
       const client = window.supabaseClient;
 
-      if (!client) {
+      if (!client || !client.auth) {
         console.error('REPFIT: Supabase Client belum tersedia.');
         return null;
       }
@@ -912,10 +920,10 @@
 
       const authUser = sessionData.session?.user;
 
-      // Tidak menghapus sesi demo apabila tidak ada sesi Supabase
+      // Tidak menghapus sesi demo apabila tidak ada sesi Supabase.
       if (!authUser) return null;
 
-      const { data: profile, error: profileError } = await client
+      let { data: profile, error: profileError } = await client
         .from('profiles')
         .select('id, full_name, email, role, created_at')
         .eq('id', authUser.id)
@@ -923,9 +931,24 @@
 
       if (profileError) throw profileError;
 
+      // Buat profil client jika belum tersedia.
       if (!profile) {
-        console.error('REPFIT: Profil pengguna tidak ditemukan.');
-        return null;
+        const { data: createdProfile, error: insertError } = await client
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            full_name:
+              authUser.user_metadata?.full_name ||
+              authUser.email ||
+              'REPFIT User',
+            email: authUser.email || '',
+            role: 'client'
+          })
+          .select('id, full_name, email, role, created_at')
+          .single();
+
+        if (insertError) throw insertError;
+        profile = createdProfile;
       }
 
       const user = {
@@ -933,16 +956,22 @@
         name: profile.full_name || authUser.email || 'REPFIT User',
         email: profile.email || authUser.email || '',
         role: profile.role || 'client',
-        createdAt: profile.created_at || new Date().toISOString()
+        createdAt:
+          profile.created_at ||
+          authUser.created_at ||
+          new Date().toISOString()
       };
 
       setSession(user);
 
+      if (user.role === 'client') {
+        ensureClientProfile(user);
+      }
+
       console.log('REPFIT: Sesi Supabase berhasil dipulihkan.');
       return user;
-
     } catch (error) {
-      console.error('REPFIT: Gagal memulihkan sesi:', error);
+      console.error('REPFIT: Gagal memulihkan sesi Supabase:', error);
       return null;
     }
   }
