@@ -672,6 +672,7 @@
             email,
             password,
             options: {
+              emailRedirectTo: 'https://gerryyan-coder.github.io/REPFIT/',
               data: {
                 full_name: name,
                 role: 'client'
