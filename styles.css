@@ -1,10 +1,10 @@
-/* REPFIT Design System & Reusable Tokens */
+/* REPFIT Design System, Reusable Tokens & iOS Liquid Glass Layer */
 :root {
   /* Light Theme Tokens (Warm Neutral Gray / Crisp White) */
-  --rf-bg: #F3F4F2;
+  --rf-bg: #EEF1ED;
   --rf-surface: #FFFFFF;
   --rf-surface-elevated: #F8F9F7;
-  --rf-surface-subtle: #ECEDEA;
+  --rf-surface-subtle: #E6E9E4;
   --rf-text: #1A1A1A;
   --rf-text-secondary: #4E5257;
   --rf-text-muted: #6B7076;
@@ -13,52 +13,77 @@
   --rf-accent: #A5D65E;
   --rf-accent-hover: #96CA4C;
   --rf-accent-ink: #101110;
-  --rf-accent-soft: rgba(165, 214, 94, 0.22);
+  --rf-accent-soft: rgba(165, 214, 94, 0.24);
   --rf-accent-text: #3B5B10;
+  --rf-coach-accent: #2563EB;
+  --rf-coach-soft: rgba(37, 99, 235, 0.12);
   --rf-danger: #DC2626;
   --rf-danger-soft: rgba(220, 38, 38, 0.1);
   --rf-warn: #D97706;
   --rf-warn-soft: rgba(217, 119, 6, 0.12);
   --rf-info: #2563EB;
   --rf-info-soft: rgba(37, 99, 235, 0.1);
-  --rf-shadow-card: 0 1px 3px rgba(16, 17, 16, 0.05), 0 4px 14px rgba(16, 17, 16, 0.03);
-  --rf-shadow-modal: 0 20px 50px rgba(16, 17, 16, 0.18);
-  --rf-radius-card: 16px;
-  --rf-radius-control: 12px;
+  --rf-shadow-card: 0 2px 10px rgba(16, 17, 16, 0.05), 0 8px 24px rgba(16, 17, 16, 0.04);
+  --rf-shadow-modal: 0 24px 54px rgba(16, 17, 16, 0.2);
+  --rf-radius-card: 20px;
+  --rf-radius-control: 13px;
   --rf-chart-grid: rgba(26, 26, 26, 0.08);
   --rf-muscle-ready: #E1E3DF;
   --rf-muscle-base: #ECEEEB;
   --rf-muscle-stroke: rgba(26, 26, 26, 0.16);
+
+  /* iOS Liquid Glass Tokens (Light Mode) */
+  --rf-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%);
+  --rf-glass-elevated: rgba(255, 255, 255, 0.58);
+  --rf-glass-dock: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(246, 248, 245, 0.66) 100%);
+  --rf-glass-border: rgba(255, 255, 255, 0.78);
+  --rf-glass-border-outer: rgba(26, 26, 26, 0.08);
+  --rf-glass-specular: rgba(255, 255, 255, 0.95);
+  --rf-glass-shadow: 0 8px 28px rgba(16, 17, 16, 0.07), 0 1px 2px rgba(16, 17, 16, 0.05);
+  --rf-glass-dock-shadow: 0 14px 40px rgba(16, 17, 16, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --rf-glass-blur: 22px;
 }
 
 [data-theme="dark"] {
   /* Dark Theme Tokens (Charcoal / Near Black — never pure #000) */
-  --rf-bg: #101110;
+  --rf-bg: #0E100E;
   --rf-surface: #1A1A1A;
-  --rf-surface-elevated: #222322;
-  --rf-surface-subtle: #262826;
+  --rf-surface-elevated: #222422;
+  --rf-surface-subtle: #282B28;
   --rf-text: #F5F5F5;
-  --rf-text-secondary: #B9BDC2;
+  --rf-text-secondary: #C1C6CC;
   --rf-text-muted: #8B8F94;
-  --rf-border: rgba(245, 245, 245, 0.08);
-  --rf-border-strong: rgba(245, 245, 245, 0.15);
+  --rf-border: rgba(245, 245, 245, 0.09);
+  --rf-border-strong: rgba(245, 245, 245, 0.16);
   --rf-accent: #A5D65E;
   --rf-accent-hover: #B2DF6F;
   --rf-accent-ink: #101110;
-  --rf-accent-soft: rgba(165, 214, 94, 0.14);
+  --rf-accent-soft: rgba(165, 214, 94, 0.15);
   --rf-accent-text: #A5D65E;
+  --rf-coach-accent: #60A5D1;
+  --rf-coach-soft: rgba(96, 165, 209, 0.14);
   --rf-danger: #F87171;
-  --rf-danger-soft: rgba(248, 113, 113, 0.14);
+  --rf-danger-soft: rgba(248, 113, 113, 0.15);
   --rf-warn: #FBBF24;
-  --rf-warn-soft: rgba(251, 191, 36, 0.14);
+  --rf-warn-soft: rgba(251, 191, 36, 0.15);
   --rf-info: #93C5FD;
-  --rf-info-soft: rgba(147, 197, 253, 0.14);
-  --rf-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --rf-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
+  --rf-info-soft: rgba(147, 197, 253, 0.15);
+  --rf-shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --rf-shadow-modal: 0 28px 70px rgba(0, 0, 0, 0.65);
   --rf-chart-grid: rgba(245, 245, 245, 0.07);
   --rf-muscle-ready: #272927;
   --rf-muscle-base: #151615;
   --rf-muscle-stroke: rgba(245, 245, 245, 0.14);
+
+  /* iOS Liquid Glass Tokens (Dark Mode) */
+  --rf-glass-bg: linear-gradient(155deg, rgba(36, 39, 36, 0.64) 0%, rgba(22, 24, 22, 0.48) 100%);
+  --rf-glass-elevated: rgba(42, 46, 42, 0.52);
+  --rf-glass-dock: linear-gradient(180deg, rgba(34, 37, 34, 0.72) 0%, rgba(18, 20, 18, 0.64) 100%);
+  --rf-glass-border: rgba(255, 255, 255, 0.16);
+  --rf-glass-border-outer: rgba(255, 255, 255, 0.09);
+  --rf-glass-specular: rgba(255, 255, 255, 0.22);
+  --rf-glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --rf-glass-dock-shadow: 0 16px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0.5px rgba(255, 255, 255, 0.22);
 }
 
 * {
@@ -73,13 +98,54 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   margin: 0;
   line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* Ambient Refractive Background Mesh for Liquid Glass */
+[data-glass="on"] body::before,
+[data-glass="on"] body::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 9999px;
+  filter: blur(88px);
+  will-change: transform;
+}
+
+[data-glass="on"] body::before {
+  width: 52vw;
+  height: 52vw;
+  max-width: 560px;
+  max-height: 560px;
+  top: -14%;
+  right: -10%;
+  background: radial-gradient(circle, rgba(165, 214, 94, 0.2) 0%, rgba(165, 214, 94, 0.03) 65%, transparent 100%);
+}
+
+[data-glass="on"] body::after {
+  width: 48vw;
+  height: 48vw;
+  max-width: 520px;
+  max-height: 520px;
+  bottom: -12%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(96, 165, 209, 0.16) 0%, rgba(96, 165, 209, 0.02) 65%, transparent 100%);
+}
+
+[data-theme="light"][data-glass="on"] body::before {
+  background: radial-gradient(circle, rgba(165, 214, 94, 0.34) 0%, rgba(165, 214, 94, 0.06) 65%, transparent 100%);
+}
+
+[data-theme="light"][data-glass="on"] body::after {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0.04) 65%, transparent 100%);
 }
 
 .rf-tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* Surfaces & Cards */
+/* Surfaces & Cards (Solid baseline + Liquid Glass enhancement) */
 .rf-card {
   background-color: var(--rf-surface);
   border: 1px solid var(--rf-border);
@@ -90,7 +156,7 @@ body {
 .rf-card-elevated {
   background-color: var(--rf-surface-elevated);
   border: 1px solid var(--rf-border);
-  border-radius: var(--rf-radius-card);
+  border-radius: 16px;
 }
 
 .rf-card-interactive {
@@ -98,11 +164,97 @@ body {
   border: 1px solid var(--rf-border);
   border-radius: var(--rf-radius-card);
   box-shadow: var(--rf-shadow-card);
-  transition: border-color 0.16s ease, transform 0.14s ease, background-color 0.16s ease;
+  transition: border-color 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .rf-card-interactive:hover {
   border-color: var(--rf-border-strong);
+  transform: translateY(-1px);
+}
+
+/* Liquid Glass Active Overrides */
+[data-glass="on"] .rf-card,
+[data-glass="on"] .rf-card-interactive,
+[data-glass="on"] .rf-glass {
+  background: var(--rf-glass-bg);
+  border: 1px solid var(--rf-glass-border-outer);
+  backdrop-filter: blur(var(--rf-glass-blur)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--rf-glass-blur)) saturate(185%);
+  box-shadow:
+    inset 0 1px 0.5px var(--rf-glass-specular),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    var(--rf-glass-shadow);
+}
+
+[data-glass="on"] .rf-card-elevated {
+  background: var(--rf-glass-elevated);
+  border: 1px solid var(--rf-glass-border-outer);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-glass="on"][data-theme="light"] .rf-card-elevated {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 4px rgba(16, 17, 16, 0.04);
+}
+
+/* Liquid Glass Header, Sidebar & Floating iPhone Dock */
+.rf-glass-chrome {
+  background-color: var(--rf-surface);
+  border-color: var(--rf-border);
+}
+
+[data-glass="on"] .rf-glass-chrome {
+  background: var(--rf-glass-dock);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border-color: var(--rf-glass-border-outer);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.rf-mobile-dock {
+  background-color: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  box-shadow: var(--rf-shadow-card);
+  border-radius: 26px;
+}
+
+[data-glass="on"] .rf-mobile-dock {
+  background: var(--rf-glass-dock);
+  border: 1px solid var(--rf-glass-border);
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  box-shadow: var(--rf-glass-dock-shadow);
+}
+
+.rf-dock-item {
+  border-radius: 20px;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.rf-dock-item.is-active {
+  background: var(--rf-accent-soft);
+  color: var(--rf-accent-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-glass="on"] .rf-dock-item.is-active {
+  background: linear-gradient(180deg, rgba(165, 214, 94, 0.26) 0%, rgba(165, 214, 94, 0.12) 100%);
+  border: 1px solid rgba(165, 214, 94, 0.34);
+}
+
+.rf-glass-toast {
+  background-color: var(--rf-surface);
+  border: 1px solid var(--rf-border-strong);
+  border-radius: 9999px;
+  box-shadow: var(--rf-shadow-modal);
+}
+
+[data-glass="on"] .rf-glass-toast {
+  background: var(--rf-glass-dock);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  box-shadow: var(--rf-glass-dock-shadow);
 }
 
 /* Text Helpers */
@@ -123,18 +275,20 @@ body {
 .rf-btn-primary {
   background-color: var(--rf-accent);
   color: var(--rf-accent-ink);
-  border: 1px solid transparent;
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--rf-radius-control);
   font-weight: 600;
-  transition: background-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 4px 14px rgba(165, 214, 94, 0.18);
+  transition: background-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease, box-shadow 0.16s ease;
 }
 
 .rf-btn-primary:hover:not(:disabled) {
   background-color: var(--rf-accent-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 18px rgba(165, 214, 94, 0.26);
 }
 
 .rf-btn-primary:active:not(:disabled) {
-  transform: scale(0.99);
+  transform: scale(0.985);
 }
 
 .rf-btn-primary:disabled {
@@ -148,7 +302,14 @@ body {
   border: 1px solid var(--rf-border-strong);
   border-radius: var(--rf-radius-control);
   font-weight: 500;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+[data-glass="on"] .rf-btn-secondary {
+  background: var(--rf-glass-elevated);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .rf-btn-secondary:hover:not(:disabled) {
@@ -172,10 +333,10 @@ body {
 .rf-btn-danger {
   background-color: var(--rf-danger-soft);
   color: var(--rf-danger);
-  border: 1px solid transparent;
+  border: 1px solid rgba(248, 113, 113, 0.22);
   border-radius: var(--rf-radius-control);
   font-weight: 600;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.16s ease, transform 0.12s ease;
 }
 
 /* Form Inputs & Selects */
@@ -185,6 +346,12 @@ body {
   border-radius: var(--rf-radius-control);
   color: var(--rf-text);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+[data-glass="on"] .rf-input {
+  background: var(--rf-glass-elevated);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .rf-input::placeholder {
@@ -207,7 +374,7 @@ select.rf-input option {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.22rem 0.625rem;
+  padding: 0.24rem 0.65rem;
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -223,21 +390,25 @@ select.rf-input option {
 .rf-badge-accent {
   background-color: var(--rf-accent-soft);
   color: var(--rf-accent-text);
+  border: 1px solid rgba(165, 214, 94, 0.26);
 }
 
 .rf-badge-warn {
   background-color: var(--rf-warn-soft);
   color: var(--rf-warn);
+  border: 1px solid rgba(251, 191, 36, 0.25);
 }
 
 .rf-badge-danger {
   background-color: var(--rf-danger-soft);
   color: var(--rf-danger);
+  border: 1px solid rgba(248, 113, 113, 0.25);
 }
 
 .rf-badge-info {
   background-color: var(--rf-info-soft);
   color: var(--rf-info);
+  border: 1px solid rgba(96, 165, 209, 0.28);
 }
 
 /* Navigation Items */
@@ -245,12 +416,13 @@ select.rf-input option {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 0.875rem;
-  border-radius: 12px;
+  padding: 0.68rem 0.9rem;
+  border-radius: 14px;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--rf-text-secondary);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .rf-nav-item:hover {
@@ -262,6 +434,12 @@ select.rf-input option {
   background-color: var(--rf-accent-soft);
   color: var(--rf-accent-text);
   font-weight: 600;
+}
+
+[data-glass="on"] .rf-nav-item.is-active {
+  background: linear-gradient(135deg, rgba(165, 214, 94, 0.22) 0%, rgba(165, 214, 94, 0.1) 100%);
+  border-color: rgba(165, 214, 94, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 /* Scrollbar */
@@ -281,15 +459,24 @@ select.rf-input option {
 
 /* Modal Backdrop & Dialog */
 .rf-modal-backdrop {
-  background-color: rgba(16, 17, 16, 0.65);
-  backdrop-filter: blur(4px);
+  background-color: rgba(10, 12, 10, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .rf-modal-panel {
   background-color: var(--rf-surface);
   border: 1px solid var(--rf-border);
-  border-radius: 20px;
+  border-radius: 24px;
   box-shadow: var(--rf-shadow-modal);
+}
+
+[data-glass="on"] .rf-modal-panel {
+  background: var(--rf-glass-dock);
+  border: 1px solid var(--rf-glass-border);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  box-shadow: var(--rf-glass-dock-shadow);
 }
 
 /* Animations */
@@ -305,7 +492,7 @@ select.rf-input option {
 }
 
 .rf-animate-in {
-  animation: rfFadeUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: rfFadeUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Muscle Map Interactive Regions */
@@ -364,13 +551,13 @@ select.rf-input option {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
-/* Mobile bottom nav safe padding */
+/* Mobile bottom floating dock safe padding */
 .rf-pb-mobile-nav {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(6.2rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
   .rf-pb-mobile-nav {
-    padding-bottom: 2rem;
+    padding-bottom: 2.5rem;
   }
 }

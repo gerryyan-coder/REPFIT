@@ -61,7 +61,18 @@
     backSample: makeSamplePosePhoto('BACK')
   };
 
+  function getUpcomingDates(days = 5) {
+    const list = [];
+    const base = new Date();
+    for (let i = 0; i < days; i++) {
+      const d = new Date(base.getTime() + i * 86400000);
+      list.push(d.toISOString().slice(0, 10));
+    }
+    return list;
+  }
+
   function createDefaultPtConfig(isDemoBima) {
+    const upcoming = getUpcomingDates(5);
     if (isDemoBima) {
       return {
         isSampleDemoConfig: true,
@@ -85,7 +96,7 @@
           { location: 'client_home', sessions: 5, price: 1400000 },
           { location: 'online', sessions: 5, price: 450000 }
         ],
-        availableDates: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'],
+        availableDates: upcoming,
         availableSlots: ['07:00', '09:00', '11:00', '15:00', '17:30', '19:00'],
         cancellationPolicy: 'Gratis reschedule atau batal hingga 12 jam sebelum sesi dimulai.'
       };
@@ -102,7 +113,7 @@
       prices: {},
       travelFeeHomeVisit: 0,
       packages: [],
-      availableDates: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01'],
+      availableDates: upcoming,
       availableSlots: ['09:00', '11:00', '16:00', '18:00'],
       cancellationPolicy: ''
     };
@@ -808,18 +819,19 @@
         const p = JSON.parse(raw);
         return {
           theme: p.theme || 'dark',
-          lang: p.lang || 'id'
+          lang: p.lang || 'id',
+          liquidGlass: p.liquidGlass !== false
         };
       }
     } catch (e) {}
-    return { theme: 'dark', lang: 'id' };
+    return { theme: 'dark', lang: 'id', liquidGlass: true };
   }
 
   function setPreferences(patch) {
     const next = { ...getPreferences(), ...patch };
     localStorage.setItem(PREFS_KEY, JSON.stringify(next));
     if (window.REPFIT.Theme && typeof window.REPFIT.Theme.apply === 'function') {
-      window.REPFIT.Theme.apply(next.theme);
+      window.REPFIT.Theme.apply(next.theme, next.liquidGlass !== false);
     }
     notify();
     return next;
@@ -828,30 +840,140 @@
   function getSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch (e) {
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      console.error('REPFIT: Gagal membaca sesi login:', error);
+      localStorage.removeItem(SESSION_KEY);
       return null;
     }
   }
 
-  function setSession(user) {
+    function setSession(user) {
     if (!user) {
       localStorage.removeItem(SESSION_KEY);
-    } else {
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ id: user.id, name: user.name, email: user.email, role: user.role })
-      );
+
+      // Akhiri sesi Supabase juga saat pengguna logout dari aplikasi.
+      const client = window.supabaseClient;
+      if (client && client.auth) {
+        client.auth.signOut().catch((error) => {
+          console.error('REPFIT: Gagal mengakhiri sesi Supabase:', error);
+        });
+      }
+
+      notify();
+      return;
     }
-    notify();
+
+    const normalizedUser = {
+      id: user.id,
+      name: user.name || user.full_name || 'REPFIT User',
+      email: user.email || '',
+      role: user.role || 'client',
+      createdAt: user.createdAt || user.created_at || new Date().toISOString()
+    };
+
+    localStorage.setItem(SESSION_KEY, JSON.stringify(normalizedUser));
+
+    updateState((draft) => {
+      const index = draft.users.findIndex(
+        (u) => u.id === normalizedUser.id
+      );
+
+      if (index >= 0) {
+        draft.users[index] = {
+          ...draft.users[index],
+          ...normalizedUser
+        };
+      } else {
+        draft.users.push({
+          ...normalizedUser,
+          ...(normalizedUser.role === 'coach'
+            ? { ptConfig: createDefaultPtConfig(false) }
+            : {})
+        });
+      }
+    });
   }
 
   function getCurrentUser() {
     const sess = getSession();
     if (!sess) return null;
-    const s = getState();
-    return s.users.find((u) => u.id === sess.id) || null;
+
+    return getState().users.find((u) => u.id === sess.id) || null;
+  }
+
+  // Mengembalikan sesi login Supabase ketika aplikasi dibuka ulang
+    // Mengembalikan sesi login Supabase ketika aplikasi dibuka ulang
+  async function restoreSupabaseSession() {
+    try {
+      const client = window.supabaseClient;
+
+      if (!client || !client.auth) {
+        console.error('REPFIT: Supabase Client belum tersedia.');
+        return null;
+      }
+
+      const { data: sessionData, error: sessionError } =
+        await client.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      const authUser = sessionData.session?.user;
+
+      // Tidak menghapus sesi demo apabila tidak ada sesi Supabase.
+      if (!authUser) return null;
+
+      let { data: profile, error: profileError } = await client
+        .from('profiles')
+        .select('id, full_name, email, role, created_at')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      // Buat profil client jika belum tersedia.
+      if (!profile) {
+        const { data: createdProfile, error: insertError } = await client
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            full_name:
+              authUser.user_metadata?.full_name ||
+              authUser.email ||
+              'REPFIT User',
+            email: authUser.email || '',
+            role: 'client'
+          })
+          .select('id, full_name, email, role, created_at')
+          .single();
+
+        if (insertError) throw insertError;
+        profile = createdProfile;
+      }
+
+      const user = {
+        id: profile.id,
+        name: profile.full_name || authUser.email || 'REPFIT User',
+        email: profile.email || authUser.email || '',
+        role: profile.role || 'client',
+        createdAt:
+          profile.created_at ||
+          authUser.created_at ||
+          new Date().toISOString()
+      };
+
+      setSession(user);
+
+      if (user.role === 'client') {
+        ensureClientProfile(user);
+      }
+
+      console.log('REPFIT: Sesi Supabase berhasil dipulihkan.');
+      return user;
+    } catch (error) {
+      console.error('REPFIT: Gagal memulihkan sesi Supabase:', error);
+      return null;
+    }
   }
 
   function ensureClientProfile(user) {
@@ -921,9 +1043,9 @@
     if (!root) return;
     const el = document.createElement('div');
     const dotBg = tone === 'danger' ? 'var(--rf-danger)' : tone === 'warn' ? 'var(--rf-warn)' : 'var(--rf-accent)';
-    el.className = 'pointer-events-auto rf-card px-4 py-3 flex items-center gap-2.5 text-xs font-medium rf-animate-in max-w-xs';
+    el.className = 'pointer-events-auto rf-glass-toast px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium rf-animate-in max-w-sm';
     el.style.borderColor = dotBg;
-    el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background:${dotBg}"></span><span class="rf-text leading-snug">${escapeHtml(message)}</span>`;
+    el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background:${dotBg};box-shadow:0 0 8px ${dotBg}"></span><span class="rf-text leading-snug">${escapeHtml(message)}</span>`;
     root.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';
@@ -946,7 +1068,8 @@
     if (e.key === STORAGE_KEY || e.key === SESSION_KEY || e.key === PREFS_KEY) {
       state = loadState();
       if (e.key === PREFS_KEY && window.REPFIT.Theme) {
-        window.REPFIT.Theme.apply(getPreferences().theme);
+        const p = getPreferences();
+        window.REPFIT.Theme.apply(p.theme, p.liquidGlass !== false);
       }
       notify();
     }
@@ -961,6 +1084,7 @@
     getSession,
     setSession,
     getCurrentUser,
+    restoreSupabaseSession,
     ensureClientProfile,
     createDefaultClientProfile,
     createDefaultPtConfig,

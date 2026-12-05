@@ -27,7 +27,11 @@
   }
 
   function renderSingleLineChart(containerEl, data, opts = {}) {
-    if (!containerEl || !data || !data.length) return;
+    if (!containerEl) return;
+    if (!data || !data.length) {
+      containerEl.innerHTML = `<p class="text-xs rf-text-muted py-6 text-center">${opts.emptyText || '—'}</p>`;
+      return;
+    }
     const tc = getThemeColors();
     const accent = opts.accent || tc.accent;
     const unit = opts.unit || 'kg';
@@ -38,7 +42,8 @@
     const padT = 18;
     const padB = 26;
 
-    const values = data.map((d) => Number(d.value)).filter((v) => !isNaN(v));
+    const validData = data.filter((d) => !isNaN(Number(d.value)));
+    const values = validData.map((d) => Number(d.value));
     if (!values.length) {
       containerEl.innerHTML = `<p class="text-xs rf-text-muted py-6 text-center">${opts.emptyText || '—'}</p>`;
       return;
@@ -58,8 +63,8 @@
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
 
-    const pts = data.map((d, idx) => {
-      const x = data.length === 1 ? padL + plotW / 2 : padL + (idx / (data.length - 1)) * plotW;
+    const pts = validData.map((d, idx) => {
+      const x = validData.length === 1 ? padL + plotW / 2 : padL + (idx / (validData.length - 1)) * plotW;
       const y = padT + (1 - (Number(d.value) - minV) / (maxV - minV)) * plotH;
       return { x, y, label: d.label, value: Number(d.value) };
     });
@@ -156,8 +161,12 @@
     const padB = 26;
 
     const allVals = [...seriesA.values, ...seriesB.values];
-    const minV = Math.min(...allVals) * 0.88;
-    const maxV = Math.max(...allVals) * 1.06;
+    let minV = Math.min(...allVals) * 0.88;
+    let maxV = Math.max(...allVals) * 1.06;
+    if (maxV <= minV) {
+      minV -= 1;
+      maxV += 1;
+    }
 
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;

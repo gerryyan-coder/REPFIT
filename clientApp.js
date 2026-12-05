@@ -1454,7 +1454,10 @@
               <p class="text-xs rf-text-muted">${esc(coach.specialty || 'Personal Trainer')}</p>
             </div>
           </div>
-          ${profile.unreadByClient > 0 ? `<span class="rf-badge rf-badge-accent">${profile.unreadByClient} ${t('unreadMessages')}</span>` : ''}
+          <div class="flex items-center gap-2">
+            ${profile.unreadByClient > 0 ? `<span class="rf-badge rf-badge-accent">${profile.unreadByClient} ${t('unreadMessages')}</span>` : ''}
+            <button type="button" id="btn-disconnect-coach" class="rf-btn-ghost px-3 py-1.5 text-xs">${t('disconnectCoachBtn')}</button>
+          </div>
         </div>
 
         <!-- 3 Clear Action Cards -->
@@ -1614,6 +1617,19 @@
                   ${t('langEn')}
                 </button>
               </div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs rf-text-secondary mb-1.5">${t('liquidGlass')}</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-pref-glass="on"
+                class="py-2 rounded-xl text-xs font-semibold border transition ${prefs.liquidGlass !== false ? 'rf-btn-primary' : 'rf-btn-secondary'}">
+                ${t('liquidGlassOn')}
+              </button>
+              <button type="button" data-pref-glass="off"
+                class="py-2 rounded-xl text-xs font-semibold border transition ${prefs.liquidGlass === false ? 'rf-btn-primary' : 'rf-btn-secondary'}">
+                ${t('liquidGlassOff')}
+              </button>
             </div>
           </div>
         </div>
@@ -2092,18 +2108,36 @@
     });
 
     // Coach hub navigation & connect
+    const btnDisconnectCoach = container.querySelector('#btn-disconnect-coach');
+    if (btnDisconnectCoach) {
+      btnDisconnectCoach.addEventListener('click', () => {
+        Store.updateState((draft) => {
+          const oldCid = draft.clients[user.id].coachId;
+          draft.clients[user.id].coachId = null;
+          (draft.relationships || []).forEach((r) => {
+            if (r.clientId === user.id && (!oldCid || r.coachId === oldCid)) r.status = 'Ended';
+          });
+        });
+        Store.showToast(t('coachDisconnectedToast'));
+      });
+    }
     container.querySelectorAll('[data-connect-coach]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const cid = btn.dataset.connectCoach;
         Store.updateState((draft) => {
           draft.clients[user.id].coachId = cid;
-          draft.relationships.push({
-            id: `rel_${user.id}_${cid}`,
-            clientId: user.id,
-            coachId: cid,
-            status: 'Active',
-            createdAt: new Date().toISOString()
-          });
+          const existing = (draft.relationships || []).find((r) => r.clientId === user.id && r.coachId === cid);
+          if (existing) {
+            existing.status = 'Active';
+          } else {
+            draft.relationships.push({
+              id: `rel_${user.id}_${cid}`,
+              clientId: user.id,
+              coachId: cid,
+              status: 'Active',
+              createdAt: new Date().toISOString()
+            });
+          }
         });
       });
     });
@@ -2331,6 +2365,15 @@
         const email = container.querySelector('#prof-email').value.trim().toLowerCase();
         const tw = parseFloat(container.querySelector('#prof-target-weight').value);
         const wt = parseInt(container.querySelector('#prof-weekly-target').value, 10);
+        if (!name || !email) {
+          Store.showToast(t('errRequiredFields'), 'danger');
+          return;
+        }
+        const dup = Store.getState().users.some((u) => u.id !== user.id && u.email.toLowerCase() === email);
+        if (dup) {
+          Store.showToast(t('errProfileEmailTaken'), 'danger');
+          return;
+        }
         Store.updateState((draft) => {
           const u = draft.users.find((x) => x.id === user.id);
           if (u) { u.name = name; u.email = email; }
@@ -2348,6 +2391,9 @@
     });
     container.querySelectorAll('[data-pref-lang]').forEach((btn) => {
       btn.addEventListener('click', () => Store.setPreferences({ lang: btn.dataset.prefLang }));
+    });
+    container.querySelectorAll('[data-pref-glass]').forEach((btn) => {
+      btn.addEventListener('click', () => Store.setPreferences({ liquidGlass: btn.dataset.prefGlass === 'on' }));
     });
     container.querySelectorAll('[data-notif-pref]').forEach((chk) => {
       chk.addEventListener('change', () => {
@@ -2384,8 +2430,7 @@
     container.innerHTML = `
       <div class="min-h-screen flex flex-col lg:flex-row">
         <!-- Desktop Sidebar -->
-        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r px-4 py-5 justify-between"
-               style="background:var(--rf-surface);border-color:var(--rf-border)">
+        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r px-4 py-5 justify-between rf-glass-chrome lg:sticky lg:top-0 lg:h-screen">
           <div class="space-y-6">
             <div class="px-2">${window.REPFIT.Logo.render('compact')}</div>
             <nav class="space-y-1">
@@ -2416,8 +2461,7 @@
         <!-- Main Responsive Content -->
         <div class="flex-1 flex flex-col min-w-0">
           <!-- Mobile Top Header -->
-          <header class="lg:hidden sticky top-0 z-20 px-4 py-3 border-b flex items-center justify-between"
-                  style="background:var(--rf-surface);border-color:var(--rf-border)">
+          <header class="lg:hidden sticky top-0 z-20 px-4 py-3 border-b flex items-center justify-between rf-glass-chrome">
             <div>${window.REPFIT.Logo.render('compact')}</div>
             <span class="text-xs font-medium rf-text-secondary truncate max-w-[140px]">${esc(user.name)}</span>
           </header>
@@ -2427,24 +2471,27 @@
           </main>
         </div>
 
-        <!-- Mobile Bottom Navigation -->
-        <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-5 px-1 py-1.5"
-             style="background:var(--rf-surface);border-color:var(--rf-border);padding-bottom:calc(0.4rem + env(safe-area-inset-bottom, 0px))">
-          ${navItems
-            .map((item) => {
-              const active = ui.nav === item.id;
-              return `
-              <button type="button" data-go-nav="${item.id}"
-                class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[11px] font-medium transition ${
-                  active ? 'rf-text-accent font-semibold' : 'rf-text-muted'
-                }">
-                ${navSvg(item.id)}
-                <span>${item.label}</span>
-              </button>
-            `;
-            })
-            .join('')}
-        </nav>
+        <!-- Floating iPhone-Style Liquid Glass Bottom Dock -->
+        <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 px-3 pointer-events-none"
+             style="padding-bottom:calc(0.65rem + env(safe-area-inset-bottom, 0px))">
+          <nav class="pointer-events-auto max-w-md mx-auto rf-mobile-dock grid grid-cols-5 p-1.5 gap-1">
+            ${navItems
+              .map((item) => {
+                const active = ui.nav === item.id;
+                return `
+                <button type="button" data-go-nav="${item.id}"
+                  class="rf-dock-item relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 text-[10.5px] font-medium ${
+                    active ? 'is-active font-semibold' : 'rf-text-muted'
+                  }">
+                  ${navSvg(item.id)}
+                  <span class="truncate max-w-full">${item.label}</span>
+                  ${item.id === 'coach' && profile.unreadByClient > 0 ? `<span class="absolute top-1 right-2.5 w-2 h-2 rounded-full" style="background:var(--rf-accent)"></span>` : ''}
+                </button>
+              `;
+              })
+              .join('')}
+          </nav>
+        </div>
       </div>
     `;
 
