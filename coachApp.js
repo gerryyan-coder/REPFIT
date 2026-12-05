@@ -1149,6 +1149,54 @@
       });
     });
 
+    // Liquid Glass Sliding Navigation - Coach
+    const liquidDock = container.querySelector('.rf-mobile-dock');
+
+    if (liquidDock) {
+      let indicator = liquidDock.querySelector('.rf-liquid-indicator');
+
+      if (!indicator) {
+        indicator = document.createElement('span');
+        indicator.className = 'rf-liquid-indicator';
+        liquidDock.prepend(indicator);
+      }
+
+      const dockItems = [...liquidDock.querySelectorAll('.rf-dock-item')];
+
+      function moveGlass(target) {
+        if (!target) return;
+
+        indicator.style.width = `${target.offsetWidth}px`;
+        indicator.style.height = `${target.offsetHeight}px`;
+        indicator.style.transform =
+          `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
+      }
+
+      const activeItem = dockItems.find((item) =>
+        item.classList.contains('is-active')
+      );
+
+      moveGlass(activeItem);
+
+      dockItems.forEach((item) => {
+        item.addEventListener('pointerenter', (event) => {
+          if (event.pointerType === 'mouse') {
+            moveGlass(item);
+          }
+        });
+
+        item.addEventListener('pointerdown', () => {
+          moveGlass(item);
+        });
+      });
+
+      liquidDock.addEventListener('pointerleave', () => {
+        moveGlass(
+          dockItems.find((item) => item.classList.contains('is-active'))
+        );
+      });
+    }
+
     container.querySelectorAll('[data-coach-logout]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.nav = 'overview';
