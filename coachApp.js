@@ -8,7 +8,8 @@
     clientFilter: 'all', // 'all' | 'attention' | 'active' | 'pending'
     scheduleFilter: 'all', // 'all' | 'Pending' | 'Confirmed' | 'Rescheduled' | 'Completed'
     rescheduleId: null,
-    editingProgram: null
+    editingProgram: null,
+    prevDockRect: null
   };
 
   function navSvg(id) {
@@ -1158,43 +1159,84 @@
       if (!indicator) {
         indicator = document.createElement('span');
         indicator.className = 'rf-liquid-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
         liquidDock.prepend(indicator);
       }
 
       const dockItems = [...liquidDock.querySelectorAll('.rf-dock-item')];
+      const readRect = (el) => ({
+        x: el.offsetLeft,
+        y: el.offsetTop,
+        w: el.offsetWidth,
+        h: el.offsetHeight
+      });
+      const applyRect = (r, instant) => {
+        if (!r || !r.w) return;
+        if (instant) indicator.style.transition = 'none';
+        indicator.style.width = `${r.w}px`;
+        indicator.style.height = `${r.h}px`;
+        indicator.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+        indicator.style.opacity = '1';
+        if (instant) {
+          void indicator.offsetWidth;
+          indicator.style.transition = '';
+        }
+      };
 
-      function moveGlass(target) {
-        if (!target) return;
-
-        indicator.style.width = `${target.offsetWidth}px`;
-        indicator.style.height = `${target.offsetHeight}px`;
-        indicator.style.transform =
-          `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
+      const activeItem = dockItems.find((item) => item.classList.contains('is-active'));
+      if (liquidDock.offsetWidth > 0 && activeItem) {
+        const nextRect = readRect(activeItem);
+        const prev = ui.prevDockRect;
+        if (prev && prev.w > 0 && (prev.x !== nextRect.x || prev.w !== nextRect.w)) {
+          applyRect(prev, true);
+          indicator.classList.add('is-sliding');
+          const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 0);
+          raf(() => {
+            applyRect(nextRect, false);
+            setTimeout(() => indicator.classList.remove('is-sliding'), 240);
+          });
+        } else {
+          applyRect(nextRect, true);
+        }
+        ui.prevDockRect = nextRect;
       }
-
-      const activeItem = dockItems.find((item) =>
-        item.classList.contains('is-active')
-      );
-
-      moveGlass(activeItem);
 
       dockItems.forEach((item) => {
         item.addEventListener('pointerenter', (event) => {
-          if (event.pointerType === 'mouse') {
-            moveGlass(item);
+          if (event.pointerType === 'mouse' && liquidDock.offsetWidth > 0) {
+            indicator.classList.add('is-sliding');
+            applyRect(readRect(item), false);
+            setTimeout(() => indicator.classList.remove('is-sliding'), 200);
           }
         });
 
         item.addEventListener('pointerdown', () => {
-          moveGlass(item);
+          if (liquidDock.offsetWidth > 0) {
+            indicator.classList.add('is-sliding');
+            applyRect(readRect(item), false);
+          }
         });
       });
 
       liquidDock.addEventListener('pointerleave', () => {
-        moveGlass(
-          dockItems.find((item) => item.classList.contains('is-active'))
-        );
+        const curActive = dockItems.find((item) => item.classList.contains('is-active'));
+        if (curActive && liquidDock.offsetWidth > 0) {
+          applyRect(readRect(curActive), false);
+          indicator.classList.remove('is-sliding');
+        }
       });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          const curActive = dockItems.find((item) => item.classList.contains('is-active'));
+          if (curActive && liquidDock.offsetWidth > 0) {
+            const r = readRect(curActive);
+            applyRect(r, true);
+            ui.prevDockRect = r;
+          }
+        });
+        ro.observe(liquidDock);
+      }
     }
 
     container.querySelectorAll('[data-coach-logout]').forEach((btn) => {
@@ -1738,6 +1780,7 @@
         <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 px-2 pointer-events-none"
              style="padding-bottom:calc(0.65rem + env(safe-area-inset-bottom, 0px))">
           <nav class="pointer-events-auto max-w-lg mx-auto rf-mobile-dock grid grid-cols-6 p-1.5 gap-0.5">
+            <span class="rf-liquid-indicator" aria-hidden="true"></span>
             ${navItems
               .map((item) => {
                 const active = ui.nav === item.id;
