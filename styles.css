@@ -261,12 +261,15 @@ body {
 .rf-text {
   color: var(--rf-text);
 }
+
 .rf-text-secondary {
   color: var(--rf-text-secondary);
 }
+
 .rf-text-muted {
   color: var(--rf-text-muted);
 }
+
 .rf-text-accent {
   color: var(--rf-accent-text);
 }
@@ -485,6 +488,7 @@ select.rf-input option {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -559,5 +563,63 @@ main.rf-pb-mobile-nav {
 @media (min-width: 1024px) {
   main.rf-pb-mobile-nav {
     padding-bottom: 2.5rem !important;
+  }
+}
+
+/* REPFIT - Liquid Glass Sliding Indicator */
+.rf-mobile-dock {
+  position: relative;
+  isolation: isolate;
+}
+
+.rf-liquid-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 20px;
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.24),
+      rgba(255, 255, 255, 0.07) 55%,
+      rgba(165, 214, 94, 0.13)
+    );
+
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.3),
+    0 3px 14px rgba(0, 0, 0, 0.12);
+
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+
+  transition:
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+
+  will-change: transform, width, height;
+}
+
+.rf-mobile-dock .rf-dock-item {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border-color: transparent;
+}
+
+.rf-mobile-dock .rf-dock-item.is-active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-liquid-indicator {
+    transition: none;
   }
 }
