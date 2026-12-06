@@ -8,7 +8,8 @@
     clientFilter: 'all', // 'all' | 'attention' | 'active' | 'pending'
     scheduleFilter: 'all', // 'all' | 'Pending' | 'Confirmed' | 'Rescheduled' | 'Completed'
     rescheduleId: null,
-    editingProgram: null
+    editingProgram: null,
+    prevDockRect: null
   };
 
   function navSvg(id) {
@@ -1149,52 +1150,65 @@
       });
     });
 
-    // Liquid Glass Sliding Navigation - Coach
-    const liquidDock = container.querySelector('.rf-mobile-dock');
-
-    if (liquidDock) {
-      let indicator = liquidDock.querySelector('.rf-liquid-indicator');
-
-      if (!indicator) {
-        indicator = document.createElement('span');
-        indicator.className = 'rf-liquid-indicator';
-        liquidDock.prepend(indicator);
-      }
-
-      const dockItems = [...liquidDock.querySelectorAll('.rf-dock-item')];
-
-      function moveGlass(target) {
-        if (!target) return;
-
-        indicator.style.width = `${target.offsetWidth}px`;
-        indicator.style.height = `${target.offsetHeight}px`;
-        indicator.style.transform =
-          `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
-      }
-
-      const activeItem = dockItems.find((item) =>
-        item.classList.contains('is-active')
-      );
-
-      moveGlass(activeItem);
-
-      dockItems.forEach((item) => {
-        item.addEventListener('pointerenter', (event) => {
-          if (event.pointerType === 'mouse') {
-            moveGlass(item);
+    // Liquid Glass: isolated gesture and spring animation.
+    const dock = container.querySelector('.rf-mobile-dock');
+    if (dock) {
+      const glass = dock.querySelector('.rf-liquid-indicator');
+      const items = [...dock.querySelectorAll('.rf-dock-item')];
+      const active = items.find(b => b.classList.contains('is-active'));
+      if (glass && active) {
+        const enabled = () => document.documentElement.dataset.glass !== 'off';
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rect = b => ({x:b.offsetLeft,y:b.offsetTop,w:b.offsetWidth,h:b.offsetHeight});
+        const target = rect(active);
+        let p = enabled() && ui.prevDockRect?.w ? {...ui.prevDockRect} : {...target};
+        ui.prevDockRect = null;
+        let goal = {...target}, velocity = {x:0,y:0,w:0,h:0}, frame=0, last=0, gesture=null, stretch=1, stretchGoal=1, sv=0;
+        const draw = () => {
+          glass.style.width = `${p.w}px`; glass.style.height = `${p.h}px`;
+          glass.style.transform = `translate3d(${p.x}px,${p.y}px,0)`;
+          glass.style.scale = `${stretch} ${1-(stretch-1)*.35}`;
+          glass.style.opacity = '1';
+        };
+        const tick = now => {
+          frame=0; if (!dock.isConnected) return;
+          const dt=Math.min(.032,last?(now-last)/1000:1/60); last=now;
+          let moving=false;
+          for(const k of ['x','y','w','h']) {
+            velocity[k]+=(420*(goal[k]-p[k])-36*velocity[k])*dt;
+            p[k]+=velocity[k]*dt;
+            if(Math.abs(goal[k]-p[k])>.08 || Math.abs(velocity[k])>.1) moving=true;
           }
-        });
-
-        item.addEventListener('pointerdown', () => {
-          moveGlass(item);
-        });
-      });
-
-      liquidDock.addEventListener('pointerleave', () => {
-        moveGlass(
-          dockItems.find((item) => item.classList.contains('is-active'))
-        );
-      });
+          sv+=(420*(stretchGoal-stretch)-36*sv)*dt; stretch+=sv*dt;
+          if(Math.abs(stretchGoal-stretch)>.001 || Math.abs(sv)>.01) moving=true;
+          if(!moving){p={...goal};stretch=stretchGoal;last=0;}
+          draw(); if(moving) frame=requestAnimationFrame(tick);
+        };
+        const wake=()=>{if(reduced||!enabled()){p={...goal};stretch=1;draw();return;} if(!frame){last=0;frame=requestAnimationFrame(tick);}};
+        const aim=(r,scale=1)=>{goal={...r};stretchGoal=scale;wake();};
+        const xOf=e=>e.clientX-dock.getBoundingClientRect().left-dock.clientLeft;
+        const nearest=x=>items.reduce((a,b)=>Math.abs(b.offsetLeft+b.offsetWidth/2-x)<Math.abs(a.offsetLeft+a.offsetWidth/2-x)?b:a,items[0]);
+        draw(); wake();
+        const down=(id,x)=>{if(!enabled()||gesture)return;gesture={id,start:x,offset:x-(p.x+p.w/2),drag:false};aim(rect(nearest(x)),1.08);};
+        const move=(id,x)=>{if(!gesture||gesture.id!==id)return; if(Math.abs(x-gesture.start)>3)gesture.drag=true; if(!gesture.drag)return;
+          const r=rect(nearest(x)); r.x=Math.max(items[0].offsetLeft,Math.min(items[items.length-1].offsetLeft+items[items.length-1].offsetWidth-r.w,x-r.w/2));
+          aim(r,1.15);
+        };
+        const finish=(id,x,cancel)=>{if(!gesture||gesture.id!==id)return;const dragged=gesture.drag;gesture=null;const b=cancel?active:nearest(x);aim(rect(b));if(dragged&&!cancel){b.click();return true;}return false;};
+        // Touch events explicitly prevent browser scrolling only during a dock gesture.
+        dock.addEventListener('touchstart',e=>{if(e.touches.length!==1||!enabled())return;const t=e.changedTouches[0];down(t.identifier,xOf(t));},{passive:true});
+        dock.addEventListener('touchmove',e=>{if(!gesture)return;const t=[...e.changedTouches].find(t=>t.identifier===gesture.id);if(t){move(t.identifier,xOf(t));if(gesture.drag&&e.cancelable)e.preventDefault();}},{passive:false});
+        dock.addEventListener('touchend',e=>{if(!gesture)return;const t=[...e.changedTouches].find(t=>t.identifier===gesture.id);if(t){if(gesture.drag&&e.cancelable)e.preventDefault();finish(t.identifier,xOf(t),false);}},{passive:false});
+        dock.addEventListener('touchcancel',()=>{gesture=null;aim(rect(active));});
+        dock.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0||!enabled())return;down(e.pointerId,xOf(e));});
+        dock.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(gesture){move(e.pointerId,xOf(e));if(gesture.drag&&!dock.hasPointerCapture(e.pointerId))dock.setPointerCapture(e.pointerId);}else if(e.pointerType==='mouse'&&enabled())aim(rect(nearest(xOf(e))));});
+        dock.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')finish(e.pointerId,xOf(e),false);});
+        dock.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish(e.pointerId,xOf(e),true);});
+        dock.addEventListener('pointerleave',()=>{if(!gesture)aim(rect(active));});
+        const resize=()=>{if(!gesture)aim(rect(active));};
+        window.addEventListener('resize',resize);
+        ui.dockCleanup=()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);};
+      }
     }
 
     container.querySelectorAll('[data-coach-logout]').forEach((btn) => {
@@ -1688,6 +1702,14 @@
     else if (ui.nav === 'settings') pageHtml = renderSettings(user);
     else pageHtml = renderOverview(user, clients, bookings);
 
+    // Preserve the actual visual position across the existing full render.
+    const oldDock = container.querySelector('.rf-mobile-dock');
+    const oldGlass = oldDock?.querySelector('.rf-liquid-indicator');
+    if (oldGlass && oldDock.offsetWidth && oldGlass.offsetWidth) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(oldGlass).transform === 'none' ? undefined : getComputedStyle(oldGlass).transform);
+      ui.prevDockRect = { x: m.m41, y: m.m42, w: oldGlass.offsetWidth, h: oldGlass.offsetHeight };
+    }
+    if (ui.dockCleanup) { ui.dockCleanup(); ui.dockCleanup = null; }
     container.innerHTML = `
       <div class="min-h-screen flex flex-col lg:flex-row">
         <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r px-4 py-5 justify-between rf-glass-chrome lg:sticky lg:top-0 lg:h-screen">
@@ -1738,6 +1760,7 @@
         <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 px-2 pointer-events-none"
              style="padding-bottom:calc(0.65rem + env(safe-area-inset-bottom, 0px))">
           <nav class="pointer-events-auto max-w-lg mx-auto rf-mobile-dock grid grid-cols-6 p-1.5 gap-0.5">
+            <span class="rf-liquid-indicator" aria-hidden="true"></span>
             ${navItems
               .map((item) => {
                 const active = ui.nav === item.id;
