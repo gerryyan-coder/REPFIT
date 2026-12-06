@@ -45,7 +45,7 @@
 }
 
 [data-theme="dark"] {
-  /* Dark Theme Tokens (Charcoal / Near Black — never pure #000) */
+  /* Dark Theme Tokens (Charcoal / Near Black â€” never pure #000) */
   --rf-bg: #0E100E;
   --rf-surface: #1A1A1A;
   --rf-surface-elevated: #222422;
@@ -709,4 +709,19 @@ main.rf-pb-mobile-nav {
   .rf-liquid-indicator.is-sliding {
     scale: 1;
   }
+}
+
+/* Liquid Glass dock interaction refinement â€” scoped to bottom navigation */
+[data-glass="on"] .rf-mobile-dock .rf-dock-item { touch-action: pan-y; }
+[data-glass="on"] .rf-liquid-indicator {
+  box-sizing: border-box;
+  transition: transform .38s cubic-bezier(.22,1.18,.36,1), width .32s ease, height .32s ease, scale .32s cubic-bezier(.22,1.25,.36,1), opacity .15s ease;
+}
+[data-glass="on"] .rf-liquid-indicator.is-pressed { scale: 1.08 1.04; }
+[data-glass="on"] .rf-liquid-indicator.is-dragging { scale: 1.16 .94; }
+[data-glass="on"] .rf-liquid-indicator::after {
+  background: radial-gradient(ellipse at 20% 0%, rgba(255,255,255,.55), transparent 48%), linear-gradient(175deg, transparent 65%, rgba(255,255,255,.14));
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-glass="on"] .rf-liquid-indicator { transition: none !important; scale: 1 !important; }
 }
