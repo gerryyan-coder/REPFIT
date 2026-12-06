@@ -42,6 +42,9 @@
   </script>
 
   <link rel="stylesheet" href="styles.css" />
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 </head>
 
 <body class="font-sans antialiased min-h-screen transition-colors duration-200">
@@ -72,5 +75,20 @@
   <script defer src="coachApp.js"></script>
   <script defer src="main.js"></script>
 
+
+  <script>
+    if ('serviceWorker' in navigator &&
+        location.protocol !== 'file:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./service-worker.js')
+          .then(function () {
+            console.log('REPFIT: PWA berhasil diaktifkan.');
+          })
+          .catch(function (error) {
+            console.error('REPFIT: PWA gagal:', error);
+          });
+      });
+    }
+  </script>
 </body>
 </html>
