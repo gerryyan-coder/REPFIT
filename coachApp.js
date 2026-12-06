@@ -1150,85 +1150,64 @@
       });
     });
 
-    // Liquid Glass: visual-only layer; existing navigation handlers remain authoritative.
-    const liquidDock = container.querySelector('.rf-mobile-dock');
-    if (liquidDock) {
-      const indicator = liquidDock.querySelector('.rf-liquid-indicator');
-      const items = [...liquidDock.querySelectorAll('.rf-dock-item')];
-      const active = items.find(item => item.classList.contains('is-active'));
-      const glassOn = () => document.documentElement.dataset.glass !== 'off';
-      const rect = item => ({ x: item.offsetLeft, y: item.offsetTop, w: item.offsetWidth, h: item.offsetHeight });
-      const paint = (r, instant = false) => {
-        if (!r || !r.w) return;
-        indicator.style.transition = instant ? 'none' : '';
-        indicator.style.width = `${r.w}px`;
-        indicator.style.height = `${r.h}px`;
-        indicator.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
-        indicator.style.opacity = '1';
-        if (instant) { void indicator.offsetWidth; indicator.style.transition = ''; }
-      };
-      if (indicator && active) {
+    // Liquid Glass: isolated gesture and spring animation.
+    const dock = container.querySelector('.rf-mobile-dock');
+    if (dock) {
+      const glass = dock.querySelector('.rf-liquid-indicator');
+      const items = [...dock.querySelectorAll('.rf-dock-item')];
+      const active = items.find(b => b.classList.contains('is-active'));
+      if (glass && active) {
+        const enabled = () => document.documentElement.dataset.glass !== 'off';
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rect = b => ({x:b.offsetLeft,y:b.offsetTop,w:b.offsetWidth,h:b.offsetHeight});
         const target = rect(active);
-        paint(glassOn() && ui.prevDockRect?.w ? ui.prevDockRect : target, true);
-        requestAnimationFrame(() => { if (liquidDock.isConnected && !gesture) paint(rect(active)); });
+        let p = enabled() && ui.prevDockRect?.w ? {...ui.prevDockRect} : {...target};
         ui.prevDockRect = null;
-        let gesture = null;
-        let suppressClick = false;
-        const nearest = x => items.reduce((best, item) => Math.abs(item.offsetLeft + item.offsetWidth / 2 - x) < Math.abs(best.offsetLeft + best.offsetWidth / 2 - x) ? item : best, items[0]);
-        const localX = e => e.clientX - liquidDock.getBoundingClientRect().left - liquidDock.clientLeft;
-        const settle = item => { indicator.classList.remove('is-dragging'); paint(rect(item)); };
-        liquidDock.addEventListener('pointerdown', e => {
-          if (!glassOn() || !e.isPrimary || e.button !== 0) return;
-          const item = e.target.closest('.rf-dock-item');
-          if (!item) return;
-          suppressClick = false;
-          gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
-          indicator.classList.add('is-pressed');
-          paint(rect(item));
-        });
-        liquidDock.addEventListener('pointermove', e => {
-          if (!gesture || gesture.id !== e.pointerId) return;
-          const dx = e.clientX - gesture.x;
-          const dy = e.clientY - gesture.y;
-          if (!gesture.dragging && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { gesture = null; indicator.classList.remove('is-pressed'); settle(active); return; }
-          if (!gesture.dragging && Math.abs(dx) > 8) {
-            gesture.dragging = true;
-            liquidDock.setPointerCapture(e.pointerId);
-            indicator.classList.add('is-dragging');
-          }
-          if (!gesture.dragging) return;
-          const x = localX(e);
-          const r = rect(nearest(x));
-          r.x = Math.max(items[0].offsetLeft, Math.min(items.at(-1).offsetLeft + items.at(-1).offsetWidth - r.w, x - r.w / 2));
-          paint(r, true);
-        });
-        const finish = (e, cancelled) => {
-          if (!gesture || gesture.id !== e.pointerId) return;
-          const dragged = gesture.dragging;
-          gesture = null;
-          indicator.classList.remove('is-pressed');
-          const targetItem = dragged && !cancelled ? nearest(localX(e)) : active;
-          settle(targetItem);
-          if (dragged && !cancelled) {
-            suppressClick = true;
-            // Dispatch the existing button handler, not a second navigation implementation.
-            targetItem.click();
-          }
+        let goal = {...target}, velocity = {x:0,y:0,w:0,h:0}, frame=0, last=0, gesture=null, stretch=1, stretchGoal=1, sv=0;
+        const draw = () => {
+          glass.style.width = `${p.w}px`; glass.style.height = `${p.h}px`;
+          glass.style.transform = `translate3d(${p.x}px,${p.y}px,0)`;
+          glass.style.scale = `${stretch} ${1-(stretch-1)*.35}`;
+          glass.style.opacity = '1';
         };
-        liquidDock.addEventListener('pointerup', e => finish(e, false));
-        liquidDock.addEventListener('pointercancel', e => finish(e, true));
-        liquidDock.addEventListener('lostpointercapture', e => finish(e, true));
-        liquidDock.addEventListener('click', e => {
-          if (suppressClick && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); suppressClick = false; }
-        }, true);
-        items.forEach(item => item.addEventListener('pointerenter', e => {
-          if (glassOn() && e.pointerType === 'mouse' && !gesture) paint(rect(item));
-        }));
-        liquidDock.addEventListener('pointerleave', () => { if (!gesture) settle(active); });
-        // No persistent ResizeObserver: layout updates are scoped to the live dock.
-        const resize = () => { if (!liquidDock.isConnected) { window.removeEventListener('resize', resize); return; } if (!gesture) paint(rect(active), true); };
-        window.addEventListener('resize', resize);
-        ui.dockCleanup = () => window.removeEventListener('resize', resize);
+        const tick = now => {
+          frame=0; if (!dock.isConnected) return;
+          const dt=Math.min(.032,last?(now-last)/1000:1/60); last=now;
+          let moving=false;
+          for(const k of ['x','y','w','h']) {
+            velocity[k]+=(420*(goal[k]-p[k])-36*velocity[k])*dt;
+            p[k]+=velocity[k]*dt;
+            if(Math.abs(goal[k]-p[k])>.08 || Math.abs(velocity[k])>.1) moving=true;
+          }
+          sv+=(420*(stretchGoal-stretch)-36*sv)*dt; stretch+=sv*dt;
+          if(Math.abs(stretchGoal-stretch)>.001 || Math.abs(sv)>.01) moving=true;
+          if(!moving){p={...goal};stretch=stretchGoal;last=0;}
+          draw(); if(moving) frame=requestAnimationFrame(tick);
+        };
+        const wake=()=>{if(reduced||!enabled()){p={...goal};stretch=1;draw();return;} if(!frame){last=0;frame=requestAnimationFrame(tick);}};
+        const aim=(r,scale=1)=>{goal={...r};stretchGoal=scale;wake();};
+        const xOf=e=>e.clientX-dock.getBoundingClientRect().left-dock.clientLeft;
+        const nearest=x=>items.reduce((a,b)=>Math.abs(b.offsetLeft+b.offsetWidth/2-x)<Math.abs(a.offsetLeft+a.offsetWidth/2-x)?b:a,items[0]);
+        draw(); wake();
+        const down=(id,x)=>{if(!enabled()||gesture)return;gesture={id,start:x,offset:x-(p.x+p.w/2),drag:false};aim(rect(nearest(x)),1.08);};
+        const move=(id,x)=>{if(!gesture||gesture.id!==id)return; if(Math.abs(x-gesture.start)>3)gesture.drag=true; if(!gesture.drag)return;
+          const r=rect(nearest(x)); r.x=Math.max(items[0].offsetLeft,Math.min(items[items.length-1].offsetLeft+items[items.length-1].offsetWidth-r.w,x-r.w/2));
+          aim(r,1.15);
+        };
+        const finish=(id,x,cancel)=>{if(!gesture||gesture.id!==id)return;const dragged=gesture.drag;gesture=null;const b=cancel?active:nearest(x);aim(rect(b));if(dragged&&!cancel){b.click();return true;}return false;};
+        // Touch events explicitly prevent browser scrolling only during a dock gesture.
+        dock.addEventListener('touchstart',e=>{if(e.touches.length!==1||!enabled())return;const t=e.changedTouches[0];down(t.identifier,xOf(t));},{passive:true});
+        dock.addEventListener('touchmove',e=>{if(!gesture)return;const t=[...e.changedTouches].find(t=>t.identifier===gesture.id);if(t){move(t.identifier,xOf(t));if(gesture.drag&&e.cancelable)e.preventDefault();}},{passive:false});
+        dock.addEventListener('touchend',e=>{if(!gesture)return;const t=[...e.changedTouches].find(t=>t.identifier===gesture.id);if(t){if(gesture.drag&&e.cancelable)e.preventDefault();finish(t.identifier,xOf(t),false);}},{passive:false});
+        dock.addEventListener('touchcancel',()=>{gesture=null;aim(rect(active));});
+        dock.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0||!enabled())return;down(e.pointerId,xOf(e));});
+        dock.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(gesture){move(e.pointerId,xOf(e));if(gesture.drag&&!dock.hasPointerCapture(e.pointerId))dock.setPointerCapture(e.pointerId);}else if(e.pointerType==='mouse'&&enabled())aim(rect(nearest(xOf(e))));});
+        dock.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')finish(e.pointerId,xOf(e),false);});
+        dock.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')finish(e.pointerId,xOf(e),true);});
+        dock.addEventListener('pointerleave',()=>{if(!gesture)aim(rect(active));});
+        const resize=()=>{if(!gesture)aim(rect(active));};
+        window.addEventListener('resize',resize);
+        ui.dockCleanup=()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);};
       }
     }
 
