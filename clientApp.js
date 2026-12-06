@@ -274,7 +274,7 @@
       const sum = sess.finishedSummary;
       return `
         <div class="max-w-xl mx-auto rf-card p-6 text-center space-y-4 rf-animate-in">
-          <span class="rf-badge rf-badge-accent">${sum.source === 'independent' ? t('independentBadge') : t('coachProgramBadge')}</span>
+          <span class="rf-badge rf-badge-accent">${sum.source === 'custom' ? t('cp_title') : sum.source === 'independent' ? t('independentBadge') : t('coachProgramBadge')}</span>
           <h2 class="text-2xl font-bold rf-text">${t('workoutSummaryTitle')}</h2>
           <p class="text-sm rf-text-secondary">${esc(sum.title)} • ${esc(sum.environment)}</p>
           <div class="grid grid-cols-3 gap-3 pt-2">
@@ -312,7 +312,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="rf-badge ${sess.source === 'independent' ? 'rf-badge-info' : 'rf-badge-accent'}">
-                ${sess.source === 'independent' ? `${t('independentBadge')} • ${esc(sess.environment)}` : t('coachProgramBadge')}
+                ${sess.source === 'custom' ? t('cp_title') : sess.source === 'independent' ? `${t('independentBadge')} • ${esc(sess.environment)}` : t('coachProgramBadge')}
               </span>
               <span class="text-xs rf-text-muted rf-tabular">${doneSetsTotal}/${totalSetsAll} ${t('sets')}</span>
             </div>
@@ -440,6 +440,51 @@
     `;
   }
 
+
+  // Personal programs: separate from coach assignments and existing workout data.
+  function customPrograms(profile) { return profile.customPrograms || []; }
+  function customId() { return 'cp_' + Date.now().toString(36) + Math.random().toString(36).slice(2,10); }
+  function renderCustomPrograms(profile) {
+    const t = window.REPFIT.I18n.t, esc = window.REPFIT.Store.escapeHtml;
+    const field = (name, value, type='text', extra='') => `<label class="block text-xs rf-text-secondary">${t('cp_'+name)}<input required name="${name}" type="${type}" value="${esc(String(value ?? ''))}" ${extra} class="rf-input w-full p-2 mt-1"></label>`;
+    const programs = customPrograms(profile);
+    return `<section class="rf-card p-5 space-y-3"><h3 class="text-base font-bold rf-text">${t('cp_title')}</h3>
+      <form data-cp-create class="flex flex-wrap gap-2 items-end">${field('name','')}<button class="rf-btn-primary px-3 py-2 text-xs">${t('cp_create')}</button></form>
+      ${programs.map(p=>`<details class="rf-card-elevated p-3 space-y-3" ${profile.activeCustomProgramId===p.id?'open':''}><summary class="cursor-pointer font-semibold rf-text">${esc(p.name)} ${profile.activeCustomProgramId===p.id?' • '+t('cp_active'):''}</summary>
+      <div class="flex flex-wrap gap-2">${['activate','duplicate','delete'].map(a=>`<button type="button" data-cp-action="${a}" data-cp-id="${p.id}" class="rf-btn-secondary px-3 py-2 text-xs">${t('cp_'+a)}</button>`).join('')}</div>
+      <form data-cp-rename="${p.id}" class="flex flex-wrap gap-2 items-end">${field('name',p.name)}<button class="rf-btn-secondary px-3 py-2 text-xs">${t('save')}</button></form>
+      ${p.days.map(d=>`<div class="rf-card-elevated p-3 space-y-2"><h4 class="font-semibold rf-text">${esc(d.name)} • ${t('cp_day'+d.weekday)}</h4>
+      <form data-cp-day-edit="${p.id}:${d.id}" class="grid grid-cols-2 gap-2">${field('name',d.name)}${field('weekday',d.weekday,'number','min="1" max="7"')}<button class="rf-btn-secondary p-2 text-xs">${t('save')}</button></form>
+      <div class="flex gap-2 flex-wrap"><button type="button" data-cp-action="start" data-cp-id="${p.id}:${d.id}" class="rf-btn-primary px-3 py-2 text-xs" ${d.exercises.length?'':'disabled'}>${t('startWorkout')}</button><button type="button" data-cp-action="removeDay" data-cp-id="${p.id}:${d.id}" class="rf-btn-secondary px-3 py-2 text-xs">${t('delete')}</button></div>
+      ${d.exercises.map((e,i)=>`<form data-cp-ex-edit="${p.id}:${d.id}:${e.id}" class="grid grid-cols-2 gap-2 border-t pt-3" style="border-color:var(--rf-border)">${field('exercise',e.name)}${field('muscle',e.muscleGroup)}${field('sets',e.sets,'number','min="1" max="30"')}${field('reps',e.reps,'number','min="1" max="500"')}${field('weight',e.weight,'number','min="0" max="2000" step="0.1"')}${field('rest',e.rest,'number','min="0" max="3600"')}${field('rpe',e.rpe,'number','min="1" max="10" step="0.5"')}<button class="rf-btn-secondary p-2 text-xs">${t('save')}</button><div class="col-span-2 flex gap-2">${['up','down','removeEx'].map(a=>`<button type="button" data-cp-action="${a}" data-cp-id="${p.id}:${d.id}:${e.id}" class="rf-btn-secondary p-2 text-xs">${t('cp_'+a)}</button>`).join('')}</div></form>`).join('')}
+      <button type="button" data-cp-action="addEx" data-cp-id="${p.id}:${d.id}" class="rf-btn-secondary p-2 text-xs">+ ${t('cp_exercise')}</button></div>`).join('')}
+      <form data-cp-add-day="${p.id}" class="grid grid-cols-2 gap-2">${field('name','')}${field('weekday',1,'number','min="1" max="7"')}<button class="rf-btn-secondary p-2 text-xs">${t('cp_addDay')}</button></form><p class="text-xs rf-text-muted">${t('cp_restNote')}</p></details>`).join('')}</section>`;
+  }
+  function bindCustomPrograms(container,user,profile) {
+    const Store=window.REPFIT.Store,t=window.REPFIT.I18n.t;
+    const mutate=fn=>Store.updateState(draft=>{const cp=draft.clients[user.id]; cp.customPrograms ||= []; fn(cp,cp.customPrograms);});
+    const lookup=(ps,id)=>ps.find(p=>p.id===id);
+    const bindForm=(selector,fn)=>container.querySelectorAll(selector).forEach(form=>form.addEventListener('submit',ev=>{ev.preventDefault(); const f=new FormData(form); if([...f.values()].some(v=>!String(v).trim())) return; mutate((cp,ps)=>fn(form,f,cp,ps));}));
+    bindForm('[data-cp-create]',(form,f,cp,ps)=>{const p={id:customId(),name:f.get('name').trim(),days:[]};ps.push(p);cp.activeCustomProgramId=p.id;});
+    bindForm('[data-cp-rename]',(form,f,cp,ps)=>{lookup(ps,form.dataset.cpRename).name=f.get('name').trim();});
+    bindForm('[data-cp-add-day]',(form,f,cp,ps)=>{lookup(ps,form.dataset.cpAddDay).days.push({id:customId(),name:f.get('name').trim(),weekday:Number(f.get('weekday')),exercises:[]});});
+    bindForm('[data-cp-day-edit]',(form,f,cp,ps)=>{const [p,d]=form.dataset.cpDayEdit.split(':');Object.assign(lookup(ps,p).days.find(x=>x.id===d),{name:f.get('name').trim(),weekday:Number(f.get('weekday'))});});
+    bindForm('[data-cp-ex-edit]',(form,f,cp,ps)=>{const [p,d,e]=form.dataset.cpExEdit.split(':');Object.assign(lookup(ps,p).days.find(x=>x.id===d).exercises.find(x=>x.id===e),{name:f.get('exercise').trim(),muscleGroup:f.get('muscle').trim(),sets:Number(f.get('sets')),reps:Number(f.get('reps')),weight:Number(f.get('weight')),rest:Number(f.get('rest')),rpe:Number(f.get('rpe'))});});
+    container.querySelectorAll('[data-cp-action]').forEach(btn=>btn.addEventListener('click',()=>{
+      const a=btn.dataset.cpAction,[pid,did,eid]=btn.dataset.cpId.split(':');
+      if(a==='start') {const p=lookup(customPrograms(profile),pid),d=p?.days.find(x=>x.id===did);if(!d?.exercises.length)return;ui.activeWorkoutSession={source:'custom',environment:'Gym',title:p.name+' — '+d.name,exercises:d.exercises.map(e=>({id:e.id,name:e.name,muscleGroup:e.muscleGroup,target:`${e.sets} × ${e.reps} • ${e.weight} kg • RPE ${e.rpe}`,restSec:e.rest,instructions:'',sets:Array.from({length:e.sets},(_,i)=>({id:e.id+'_s'+i,weight:e.weight,reps:e.reps,done:false}))})),currentExIdx:0,startedAt:Date.now(),finishedSummary:null};ui.restTimerSeconds=d.exercises[0].rest;render(container,user);return;}
+      if(['delete','removeDay','removeEx'].includes(a)&&!window.confirm(t('cp_confirm')))return;
+      mutate((cp,ps)=>{const p=lookup(ps,pid);if(!p)return;const d=p.days.find(x=>x.id===did);
+        if(a==='activate')cp.activeCustomProgramId=pid;
+        if(a==='duplicate'){const copy=JSON.parse(JSON.stringify(p));copy.id=customId();copy.name+=' ('+t('cp_copy')+')';copy.days.forEach(d=>{d.id=customId();d.exercises.forEach(e=>e.id=customId());});ps.push(copy);}
+        if(a==='delete'){ps.splice(ps.indexOf(p),1);if(cp.activeCustomProgramId===pid)cp.activeCustomProgramId=null;}
+        if(a==='removeDay'&&d)p.days.splice(p.days.indexOf(d),1);
+        if(a==='addEx'&&d)d.exercises.push({id:customId(),name:t('cp_exercise'),muscleGroup:'General',sets:3,reps:10,weight:0,rest:90,rpe:7});
+        if(d&&eid){const i=d.exercises.findIndex(e=>e.id===eid);if(i<0)return;if(a==='removeEx')d.exercises.splice(i,1);const j=i+(a==='up'?-1:1);if(['up','down'].includes(a)&&j>=0&&j<d.exercises.length)[d.exercises[i],d.exercises[j]]=[d.exercises[j],d.exercises[i]];}
+      });
+    }));
+  }
+
   function renderTraining(user, profile) {
     if (ui.activeWorkoutSession) {
       return renderActiveWorkoutSession(profile);
@@ -466,6 +511,7 @@
       const w = profile.todayWorkout;
       tabBody = `
         <div class="space-y-4">
+          ${renderCustomPrograms(profile)}
           <div class="rf-card p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span class="rf-badge rf-badge-accent">${t('coachProgramBadge')}</span>
@@ -661,7 +707,7 @@
                           <div>
                             <div class="flex flex-wrap items-center gap-2 mb-1">
                               <span class="rf-badge ${log.source === 'independent' ? 'rf-badge-info' : 'rf-badge-accent'}">
-                                ${log.source === 'independent' ? t('independentBadge') : t('coachProgramBadge')}
+                                ${log.source === 'custom' ? t('cp_title') : log.source === 'independent' ? t('independentBadge') : t('coachProgramBadge')}
                               </span>
                               ${log.environment ? `<span class="text-[11px] rf-text-muted">${esc(log.environment)}</span>` : ''}
                               <span class="text-[11px] rf-text-muted">${I18n.formatDate(log.date)}</span>
@@ -1785,6 +1831,7 @@
   }
 
   function bindEvents(container, user, profile) {
+    bindCustomPrograms(container, user, profile);
     const Store = window.REPFIT.Store;
     const t = window.REPFIT.I18n.t;
     
