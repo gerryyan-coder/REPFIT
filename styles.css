@@ -725,3 +725,7 @@ main.rf-pb-mobile-nav {
 @media (prefers-reduced-motion: reduce) {
   [data-glass="on"] .rf-liquid-indicator { transition: none !important; scale: 1 !important; }
 }
+
+/* Dock-only spring renderer: browser transitions must not fight animation frames. */
+[data-glass="on"] .rf-mobile-dock, [data-glass="on"] .rf-mobile-dock .rf-dock-item { touch-action: none; user-select: none; -webkit-user-select: none; }
+[data-glass="on"] .rf-mobile-dock .rf-liquid-indicator { transition: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
