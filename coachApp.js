@@ -1150,92 +1150,85 @@
       });
     });
 
-    // Liquid Glass Sliding Navigation - Coach
+    // Liquid Glass: visual-only layer; existing navigation handlers remain authoritative.
     const liquidDock = container.querySelector('.rf-mobile-dock');
-
     if (liquidDock) {
-      let indicator = liquidDock.querySelector('.rf-liquid-indicator');
-
-      if (!indicator) {
-        indicator = document.createElement('span');
-        indicator.className = 'rf-liquid-indicator';
-        indicator.setAttribute('aria-hidden', 'true');
-        liquidDock.prepend(indicator);
-      }
-
-      const dockItems = [...liquidDock.querySelectorAll('.rf-dock-item')];
-      const readRect = (el) => ({
-        x: el.offsetLeft,
-        y: el.offsetTop,
-        w: el.offsetWidth,
-        h: el.offsetHeight
-      });
-      const applyRect = (r, instant) => {
+      const indicator = liquidDock.querySelector('.rf-liquid-indicator');
+      const items = [...liquidDock.querySelectorAll('.rf-dock-item')];
+      const active = items.find(item => item.classList.contains('is-active'));
+      const glassOn = () => document.documentElement.dataset.glass !== 'off';
+      const rect = item => ({ x: item.offsetLeft, y: item.offsetTop, w: item.offsetWidth, h: item.offsetHeight });
+      const paint = (r, instant = false) => {
         if (!r || !r.w) return;
-        if (instant) indicator.style.transition = 'none';
+        indicator.style.transition = instant ? 'none' : '';
         indicator.style.width = `${r.w}px`;
         indicator.style.height = `${r.h}px`;
         indicator.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
         indicator.style.opacity = '1';
-        if (instant) {
-          void indicator.offsetWidth;
-          indicator.style.transition = '';
-        }
+        if (instant) { void indicator.offsetWidth; indicator.style.transition = ''; }
       };
-
-      const activeItem = dockItems.find((item) => item.classList.contains('is-active'));
-      if (liquidDock.offsetWidth > 0 && activeItem) {
-        const nextRect = readRect(activeItem);
-        const prev = ui.prevDockRect;
-        if (prev && prev.w > 0 && (prev.x !== nextRect.x || prev.w !== nextRect.w)) {
-          applyRect(prev, true);
-          indicator.classList.add('is-sliding');
-          const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 0);
-          raf(() => {
-            applyRect(nextRect, false);
-            setTimeout(() => indicator.classList.remove('is-sliding'), 240);
-          });
-        } else {
-          applyRect(nextRect, true);
-        }
-        ui.prevDockRect = nextRect;
-      }
-
-      dockItems.forEach((item) => {
-        item.addEventListener('pointerenter', (event) => {
-          if (event.pointerType === 'mouse' && liquidDock.offsetWidth > 0) {
-            indicator.classList.add('is-sliding');
-            applyRect(readRect(item), false);
-            setTimeout(() => indicator.classList.remove('is-sliding'), 200);
-          }
+      if (indicator && active) {
+        const target = rect(active);
+        paint(glassOn() && ui.prevDockRect?.w ? ui.prevDockRect : target, true);
+        requestAnimationFrame(() => { if (liquidDock.isConnected && !gesture) paint(rect(active)); });
+        ui.prevDockRect = null;
+        let gesture = null;
+        let suppressClick = false;
+        const nearest = x => items.reduce((best, item) => Math.abs(item.offsetLeft + item.offsetWidth / 2 - x) < Math.abs(best.offsetLeft + best.offsetWidth / 2 - x) ? item : best, items[0]);
+        const localX = e => e.clientX - liquidDock.getBoundingClientRect().left - liquidDock.clientLeft;
+        const settle = item => { indicator.classList.remove('is-dragging'); paint(rect(item)); };
+        liquidDock.addEventListener('pointerdown', e => {
+          if (!glassOn() || !e.isPrimary || e.button !== 0) return;
+          const item = e.target.closest('.rf-dock-item');
+          if (!item) return;
+          suppressClick = false;
+          gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+          indicator.classList.add('is-pressed');
+          paint(rect(item));
         });
-
-        item.addEventListener('pointerdown', () => {
-          if (liquidDock.offsetWidth > 0) {
-            indicator.classList.add('is-sliding');
-            applyRect(readRect(item), false);
+        liquidDock.addEventListener('pointermove', e => {
+          if (!gesture || gesture.id !== e.pointerId) return;
+          const dx = e.clientX - gesture.x;
+          const dy = e.clientY - gesture.y;
+          if (!gesture.dragging && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { gesture = null; indicator.classList.remove('is-pressed'); settle(active); return; }
+          if (!gesture.dragging && Math.abs(dx) > 8) {
+            gesture.dragging = true;
+            liquidDock.setPointerCapture(e.pointerId);
+            indicator.classList.add('is-dragging');
           }
+          if (!gesture.dragging) return;
+          const x = localX(e);
+          const r = rect(nearest(x));
+          r.x = Math.max(items[0].offsetLeft, Math.min(items.at(-1).offsetLeft + items.at(-1).offsetWidth - r.w, x - r.w / 2));
+          paint(r, true);
         });
-      });
-
-      liquidDock.addEventListener('pointerleave', () => {
-        const curActive = dockItems.find((item) => item.classList.contains('is-active'));
-        if (curActive && liquidDock.offsetWidth > 0) {
-          applyRect(readRect(curActive), false);
-          indicator.classList.remove('is-sliding');
-        }
-      });
-
-      if (typeof ResizeObserver === 'function') {
-        const ro = new ResizeObserver(() => {
-          const curActive = dockItems.find((item) => item.classList.contains('is-active'));
-          if (curActive && liquidDock.offsetWidth > 0) {
-            const r = readRect(curActive);
-            applyRect(r, true);
-            ui.prevDockRect = r;
+        const finish = (e, cancelled) => {
+          if (!gesture || gesture.id !== e.pointerId) return;
+          const dragged = gesture.dragging;
+          gesture = null;
+          indicator.classList.remove('is-pressed');
+          const targetItem = dragged && !cancelled ? nearest(localX(e)) : active;
+          settle(targetItem);
+          if (dragged && !cancelled) {
+            suppressClick = true;
+            // Dispatch the existing button handler, not a second navigation implementation.
+            targetItem.click();
           }
-        });
-        ro.observe(liquidDock);
+        };
+        liquidDock.addEventListener('pointerup', e => finish(e, false));
+        liquidDock.addEventListener('pointercancel', e => finish(e, true));
+        liquidDock.addEventListener('lostpointercapture', e => finish(e, true));
+        liquidDock.addEventListener('click', e => {
+          if (suppressClick && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); suppressClick = false; }
+        }, true);
+        items.forEach(item => item.addEventListener('pointerenter', e => {
+          if (glassOn() && e.pointerType === 'mouse' && !gesture) paint(rect(item));
+        }));
+        liquidDock.addEventListener('pointerleave', () => { if (!gesture) settle(active); });
+        // No persistent ResizeObserver: layout updates are scoped to the live dock.
+        const resize = () => { if (!liquidDock.isConnected) { window.removeEventListener('resize', resize); return; } if (!gesture) paint(rect(active), true); };
+        window.addEventListener('resize', resize);
+        ui.dockCleanup = () => window.removeEventListener('resize', resize);
       }
     }
 
@@ -1730,6 +1723,14 @@
     else if (ui.nav === 'settings') pageHtml = renderSettings(user);
     else pageHtml = renderOverview(user, clients, bookings);
 
+    // Preserve the actual visual position across the existing full render.
+    const oldDock = container.querySelector('.rf-mobile-dock');
+    const oldGlass = oldDock?.querySelector('.rf-liquid-indicator');
+    if (oldGlass && oldDock.offsetWidth && oldGlass.offsetWidth) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(oldGlass).transform === 'none' ? undefined : getComputedStyle(oldGlass).transform);
+      ui.prevDockRect = { x: m.m41, y: m.m42, w: oldGlass.offsetWidth, h: oldGlass.offsetHeight };
+    }
+    if (ui.dockCleanup) { ui.dockCleanup(); ui.dockCleanup = null; }
     container.innerHTML = `
       <div class="min-h-screen flex flex-col lg:flex-row">
         <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r px-4 py-5 justify-between rf-glass-chrome lg:sticky lg:top-0 lg:h-screen">
