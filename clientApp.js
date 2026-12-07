@@ -120,9 +120,9 @@
     const totalSets = w.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
 
     const weeklyTarget = profile.goal.weeklyTargetSessions || 4;
-    const completedThisWeek = Math.min(weeklyTarget, profile.workoutHistory.slice(0, weeklyTarget).length);
+    const completedThisWeek = getRealWeeklyVolume(profile)[3].sessions;
     const remainingThisWeek = Math.max(0, weeklyTarget - completedThisWeek);
-    const weeklyPct = Math.round((completedThisWeek / weeklyTarget) * 100);
+    const weeklyPct = Math.min(100, Math.round((completedThisWeek / weeklyTarget) * 100));
 
     const coach = Store.getClientCoach(profile);
     const myBookings = (state.bookings || []).filter(
@@ -1019,6 +1019,16 @@
         <div class="space-y-4">
           <div class="rf-card p-5">
             <h3 class="text-sm font-semibold rf-text mb-2">${t('strengthProgress')}</h3>
+            <div class="flex flex-wrap gap-1.5 mb-4">
+              ${periods.map(p => `
+                <button type="button" data-period="${p.id}"
+                  class="px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                    ui.period === p.id
+                      ? 'rf-btn-primary'
+                      : 'rf-btn-secondary'
+                  }">${p.label}</button>
+              `).join('')}
+            </div>
             <div id="chart-strength-dual"></div>
           </div>
           <div class="rf-card p-5">
@@ -1857,6 +1867,181 @@
     modalRoot.innerHTML = '';
   }
 
+  function getRealWeeklyVolume(profile) {
+    const history = profile.workoutHistory || [];
+    const weeks = [];
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    now.setDate(now.getDate() - (now.getDay() + 6) % 7);
+
+    for (let i = 3; i >= 0; i--) {
+      const start = new Date(now);
+      start.setDate(start.getDate() - i * 7);
+
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+
+      const logs = history.filter(log => {
+        const date = new Date(log.date + 'T00:00:00');
+        return date >= start && date < end;
+      });
+
+      weeks.push({
+        label: start.toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short'
+        }),
+        kg: Math.round(logs.reduce(
+          (sum, log) => sum + Number(log.volumeKg || 0), 0
+        )),
+        sessions: logs.length
+      });
+    }
+
+    return weeks;
+  }
+
+
+  function getStrengthRecords(profile) {
+    const records = new Map();
+
+    for (const log of profile.workoutHistory || []) {
+      for (const ex of log.exercises || []) {
+        const legacySets = [...String(ex.summary || '').matchAll(
+          /(\d+)\s*[×x]\s*(\d+(?:\.\d+)?)\s*kg\s*\(([\d,\s]+)\)/g
+        )].flatMap(m =>
+          m[3].split(',').slice(0, Number(m[1])).map(rep => ({
+            weight: Number(m[2]),
+            reps: Number(rep.trim())
+          }))
+        );
+
+        const sets = legacySets.length
+          ? legacySets
+          : Array.isArray(ex.setDetails)
+          ? ex.setDetails
+          : [...String(ex.summary || '').matchAll(
+              /(\d+(?:\.\d+)?)\s*kg\s*×\s*(\d+)\s*reps/g
+            )].map(m => ({
+              weight: Number(m[1]),
+              reps: Number(m[2])
+            }));
+
+        for (const set of sets) {
+          const weight = Number(set.weight);
+          const reps = Number(set.reps);
+
+          if (!Number.isFinite(weight) ||
+              !Number.isFinite(reps) ||
+              weight <= 0 || reps <= 0) continue;
+
+          const name = String(ex.name || '').trim();
+          if (!name) continue;
+
+          const key = name.toLowerCase();
+
+          if (!records.has(key)) {
+            records.set(key, {
+              exercise: name,
+              weight: 0,
+              reps: 0,
+              date: log.date,
+              points: new Map()
+            });
+          }
+
+          const r = records.get(key);
+
+          r.points.set(log.date, Math.max(
+            r.points.get(log.date) || 0, weight
+          ));
+
+          if (weight > r.weight ||
+              (weight === r.weight && reps > r.reps)) {
+            r.weight = weight;
+            r.reps = reps;
+            r.date = log.date;
+            r.record = `${weight} kg × ${reps} reps`;
+          }
+        }
+      }
+    }
+
+    return [...records.values()].sort(
+      (a, b) => b.date.localeCompare(a.date)
+    );
+  }
+
+  function filterStrengthPeriod(history) {
+    if (ui.period === 'ALL') return history;
+
+    const days = {
+      '1W': 7,
+      '1M': 30,
+      '3M': 90,
+      '6M': 180
+    }[ui.period] || 30;
+
+    const cutoff = new Date();
+    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setDate(cutoff.getDate() - days + 1);
+
+    return history.filter(log =>
+      new Date(log.date + 'T00:00:00') >= cutoff
+    );
+  }
+
+  function mountRealStrengthChart(el, profile) {
+    if (!el) return;
+
+    const records = getStrengthRecords({
+      ...profile,
+      workoutHistory: filterStrengthPeriod(
+        profile.workoutHistory || []
+      )
+    });
+    const Charts = window.REPFIT.Charts;
+    const esc = window.REPFIT.Store.escapeHtml;
+
+    if (!records.length) {
+      el.textContent = '—';
+      return;
+    }
+
+    el.innerHTML = `
+      <select class="rf-input w-full px-3 py-2 mb-4 text-sm">
+        ${records.map((r, i) =>
+          `<option value="${i}">${esc(r.exercise)}</option>`
+        ).join('')}
+      </select>
+      <div data-real-strength-chart></div>
+    `;
+
+    const select = el.querySelector('select');
+    const chart = el.querySelector('[data-real-strength-chart]');
+
+    const draw = () => {
+      const r = records[Number(select.value)];
+      const series = [...r.points.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, value]) => ({
+          label: new Date(date + 'T00:00:00').toLocaleDateString(
+            window.REPFIT.I18n.getLang() === 'en' ? 'en-US' : 'id-ID',
+            { day: 'numeric', month: 'short' }
+          ),
+          value
+        }));
+
+      Charts.renderSingleLineChart(chart, series, {
+        unit: 'kg'
+      });
+    };
+
+    select.addEventListener('change', draw);
+    draw();
+  }
+
   function mountCharts(profile) {
     const Charts = window.REPFIT.Charts;
     if (ui.nav !== 'progress') return;
@@ -1885,12 +2070,19 @@
           { name: 'Incline DB Press', values: tf.strengthSeries.inclineDb },
           { name: 'Squat 1RM', values: tf.strengthSeries.squat1rm }
         );
-        Charts.renderVolumeBarChart(document.getElementById('chart-volume-bars'), tf.weeklyVolume);
+        Charts.renderVolumeBarChart(
+          document.getElementById('chart-volume-bars'),
+          profile.isDemoSample
+            ? tf.weeklyVolume
+            : getRealWeeklyVolume(profile)
+        );
       } else {
         const el1 = document.getElementById('chart-strength-dual');
         const el2 = document.getElementById('chart-volume-bars');
-        if (el1) el1.innerHTML = `<p class="text-xs rf-text-muted py-6 text-center">—</p>`;
-        if (el2) el2.innerHTML = `<p class="text-xs rf-text-muted py-6 text-center">—</p>`;
+        mountRealStrengthChart(el1, profile);
+        if (el2) Charts.renderVolumeBarChart(
+          el2, getRealWeeklyVolume(profile)
+        );
       }
     }
   }
@@ -2189,7 +2381,8 @@
         });
       }
 
-      const finishFn = () => {
+      const finishFn = async () => {
+        if (sess.saving || sess.finishedSummary) return;
         const doneSets = sess.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
         if (doneSets === 0) {
           Store.showToast(t('noExercisesCheck'), 'warn');
@@ -2214,10 +2407,88 @@
             const c = ex.sets.filter((s) => s.done);
             return {
               name: ex.name,
+              setDetails: c.map(x => ({
+                weight: Number(x.weight),
+                reps: Number(x.reps)
+              })),
               summary: c.length ? `${c.length} × ${c[0].weight} kg (${c.map((x) => x.reps).join(', ')})` : 'Skipped'
             };
           })
         };
+        if (user.id !== 'u_raka' && user.id !== 'u_bima') {
+          sess.saving = true;
+
+          try {
+            const client = window.supabaseClient;
+            const { data, error } = await client.auth.getUser();
+
+            if (error) throw error;
+
+            if (data.user?.id !== user.id) {
+              throw new Error('Sesi login tidak valid.');
+            }
+
+            sess.databaseSessionId ||= crypto.randomUUID();
+            sess.performedAt ||= new Date().toISOString();
+
+            const rows = sess.exercises
+              .map(ex => ({
+                name: ex.name,
+                sets: ex.sets.filter(x => x.done)
+              }))
+              .filter(ex => ex.sets.length > 0)
+              .map(ex => ({
+                client_id: user.id,
+                session_id: sess.databaseSessionId,
+                session_title: sess.title,
+                source: sess.source,
+                environment: sess.environment,
+                exercise_name: ex.name,
+                sets: ex.sets.length,
+                reps: null,
+                weight: null,
+                duration_min: durationMin,
+                performed_at: sess.performedAt,
+                volume_kg: ex.sets.reduce(
+                  (a, x) => a + Number(x.weight) * Number(x.reps), 0
+                ),
+                set_details: ex.sets.map(x => ({
+                  weight: Number(x.weight),
+                  reps: Number(x.reps)
+                }))
+              }));
+
+            const existing = await client
+              .from('workout_logs')
+              .select('id')
+              .eq('client_id', user.id)
+              .eq('session_id', sess.databaseSessionId)
+              .limit(1);
+
+            if (existing.error) throw existing.error;
+
+            if (!existing.data.length) {
+              const result = await client
+                .from('workout_logs')
+                .insert(rows);
+
+              if (result.error) throw result.error;
+            }
+
+            newLog.databaseSessionId = sess.databaseSessionId;
+            console.log('REPFIT: Workout berhasil disimpan.');
+
+          } catch (error) {
+            console.error('REPFIT WORKOUT ERROR:', error);
+            alert('Gagal menyimpan latihan: ' + error.message);
+            return;
+          } finally {
+            sess.saving = false;
+          }
+        }
+
+        if (Store.getCurrentUser()?.id !== user.id) return;
+
         sess.finishedSummary = newLog;
         Store.updateState((draft) => {
           draft.clients[user.id].workoutHistory.unshift(newLog);
@@ -2589,7 +2860,18 @@
     const Store = window.REPFIT.Store;
     const t = window.REPFIT.I18n.t;
     const esc = Store.escapeHtml;
-    const profile = Store.ensureClientProfile(user);
+    const originalProfile = Store.ensureClientProfile(user);
+    const profile = originalProfile.isDemoSample
+      ? originalProfile
+      : {
+          ...originalProfile,
+          prs: getStrengthRecords(originalProfile),
+          adherenceScore: Math.min(100, Math.round(
+            getRealWeeklyVolume(originalProfile)[3].sessions /
+            Math.max(1, originalProfile.goal.weeklyTargetSessions || 4)
+            * 100
+          ))
+        };
 
     const navItems = [
       { id: 'home', label: t('navHome') },

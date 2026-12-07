@@ -264,13 +264,13 @@
       <div class="grid gap-2 items-end h-28 pt-2" style="grid-template-columns: repeat(${items.length}, minmax(0, 1fr));">
         ${items
           .map((item, idx) => {
-            const hPct = Math.max(16, Math.round((item.kg / maxKg) * 100));
+            const hPct = Math.max(0, Math.round((item.kg / maxKg) * 100));
             const isLast = idx === items.length - 1;
             return `
               <button type="button" class="vol-bar-btn group flex flex-col items-center justify-end h-full focus:outline-none" data-idx="${idx}">
                 <div class="w-full flex items-end justify-center h-20">
                   <div class="w-5 sm:w-6 rounded-t-md transition-all duration-200"
-                       style="height:${hPct}%;background:${isLast ? tc.accent : 'var(--rf-surface-subtle)'};border:1px solid ${isLast ? 'transparent' : 'var(--rf-border)'}"></div>
+                       style="visibility:${item.kg > 0 ? 'visible' : 'hidden'};height:${hPct}%;background:${isLast ? tc.accent : 'var(--rf-surface-subtle)'};border:1px solid ${isLast ? 'transparent' : 'var(--rf-border)'}"></div>
                 </div>
                 <span class="mt-1.5 text-[10px] rf-text-muted truncate max-w-full">${item.label}</span>
               </button>

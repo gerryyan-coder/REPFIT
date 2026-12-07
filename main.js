@@ -37,6 +37,7 @@
   };
 
     let syncedProgramUserId = null;
+  let syncedWorkoutUserId = null;
 
   function autoSyncPersonalPrograms(Store, user) {
     if (!user) {
@@ -88,6 +89,26 @@
 
     const user = Store.getCurrentUser();
     autoSyncPersonalPrograms(Store, user);
+
+    if (!user || user.role !== 'client') {
+      syncedWorkoutUserId = null;
+    } else if (
+      user.id !== 'u_raka' &&
+      user.id !== 'u_bima' &&
+      Store.getState().clients[user.id] &&
+      syncedWorkoutUserId !== user.id
+    ) {
+      syncedWorkoutUserId = user.id;
+
+      Store.syncWorkoutHistory(user.id)
+        .then(() => {
+          console.log('REPFIT: Riwayat latihan berhasil disinkronkan.');
+        })
+        .catch(error => {
+          console.error('REPFIT HISTORY ERROR:', error);
+        });
+    }
+
 
     const prefs = Store.getPreferences
       ? Store.getPreferences()

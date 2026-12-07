@@ -942,6 +942,84 @@
   }
 
   // Sinkronisasi Program Pribadi dari Supabase
+  async function syncWorkoutHistory(userId) {
+    const client = await getPersonalProgramConnection(userId);
+    if (!client) return;
+
+    const rows = [];
+
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await client
+        .from('workout_logs')
+        .select('*')
+        .eq('client_id', userId)
+        .not('session_id', 'is', null)
+        .order('performed_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + 499);
+
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < 500) break;
+    }
+
+    const sessions = new Map();
+
+    for (const row of rows) {
+      const key = row.session_id;
+
+      if (!sessions.has(key)) {
+        const date = new Date(row.performed_at);
+
+        sessions.set(key, {
+          id: key,
+          databaseSessionId: key,
+          date: date.toISOString().slice(0, 10),
+          dayNum: date.getDate(),
+          source: row.source || 'program',
+          environment: row.environment || 'Gym',
+          title: row.session_title || 'Workout',
+          durationMin: Number(row.duration_min || 0),
+          totalSets: 0,
+          volumeKg: 0,
+          prBadge: null,
+          exercises: []
+        });
+      }
+
+      const session = sessions.get(key);
+      const sets = Array.isArray(row.set_details)
+        ? row.set_details : [];
+
+      session.totalSets += Number(row.sets || 0);
+      session.volumeKg += Number(row.volume_kg || 0);
+
+      session.exercises.push({
+        name: row.exercise_name,
+        summary: sets.map(x =>
+          `${x.weight} kg × ${x.reps} reps`
+        ).join(' • ')
+      });
+    }
+
+    if (getCurrentUser()?.id !== userId) return;
+
+    updateState(draft => {
+      const profile = draft.clients[userId];
+      if (!profile) return;
+
+      const local = (profile.workoutHistory || [])
+        .filter(w => !w.databaseSessionId);
+
+      profile.workoutHistory = [
+        ...sessions.values(),
+        ...local
+      ].sort((a, b) => b.date.localeCompare(a.date));
+    });
+
+    return [...sessions.values()];
+  }
+
   async function syncPersonalPrograms(userId) {
     if (userId === 'u_raka' || userId === 'u_bima') {
       return;
@@ -1307,6 +1385,7 @@
     deletePersonalProgram,
     mapPersonalProgram,
     syncPersonalPrograms,
+    syncWorkoutHistory,
     persistPersonalProgramChanges,
     getPreferences,
     setPreferences,
