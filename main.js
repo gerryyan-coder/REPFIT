@@ -36,6 +36,43 @@
     apply: applyTheme
   };
 
+    let syncedProgramUserId = null;
+
+  function autoSyncPersonalPrograms(Store, user) {
+    if (!user) {
+      syncedProgramUserId = null;
+      return;
+    }
+
+    if (
+      user.role !== 'client' ||
+      user.id === 'u_raka' ||
+      user.id === 'u_bima'
+    ) {
+      syncedProgramUserId = null;
+      return;
+    }
+
+    if (!Store.getState().clients[user.id]) return;
+
+    if (syncedProgramUserId === user.id) return;
+
+    syncedProgramUserId = user.id;
+
+    Store.syncPersonalPrograms(user.id)
+      .then(() => {
+        console.log(
+          'REPFIT: Program Pribadi berhasil disinkronkan.'
+        );
+      })
+      .catch(error => {
+        console.error(
+          'REPFIT: Sinkronisasi Program Pribadi gagal:',
+          error
+        );
+      });
+  }
+
   function rerender() {
     const root = document.getElementById('app');
     const modalRoot = document.getElementById('modal-root');
@@ -50,6 +87,7 @@
     }
 
     const user = Store.getCurrentUser();
+    autoSyncPersonalPrograms(Store, user);
 
     const prefs = Store.getPreferences
       ? Store.getPreferences()

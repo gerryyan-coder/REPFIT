@@ -487,7 +487,42 @@
   }
   function bindCustomPrograms(container,user,profile) {
     const Store=window.REPFIT.Store,t=window.REPFIT.I18n.t;
-    const mutate=fn=>Store.updateState(draft=>{const cp=draft.clients[user.id]; cp.customPrograms ||= []; fn(cp,cp.customPrograms);});
+    const mutate = async (fn) => {
+      if (ui.cpSaving) return;
+      ui.cpSaving = true;
+
+      try {
+        const before = JSON.parse(JSON.stringify(
+          Store.getState().clients[user.id]
+        ));
+        const after = JSON.parse(JSON.stringify(before));
+
+        after.customPrograms ||= [];
+        fn(after, after.customPrograms);
+
+        let programs = after.customPrograms;
+
+        if (user.id !== 'u_raka' && user.id !== 'u_bima') {
+          programs = await Store.persistPersonalProgramChanges(
+            user.id, before, after
+          );
+        }
+
+        if (Store.getCurrentUser()?.id !== user.id) return;
+
+        Store.updateState(draft => {
+          const cp = draft.clients[user.id];
+          cp.customPrograms = programs;
+          cp.activeCustomProgramId = after.activeCustomProgramId || null;
+        });
+
+      } catch (error) {
+        console.error('REPFIT SAVE ERROR:', error);
+        alert(error.message || String(error));
+      } finally {
+        ui.cpSaving = false;
+      }
+    };
     const lookup=(ps,id)=>ps.find(p=>p.id===id);
     container.querySelectorAll('[data-cp-template]').forEach(b=>b.onclick=()=>{const [name,days]=cpTemplates[Number(b.dataset.cpTemplate)];const p={id:customId(),name,days:days.flatMap((n,i)=>n?[{id:customId(),name:n,weekday:i+1,exercises:cpGroups[n].map(cpMakeExercise)}]:[])};ui.cpOpen=p.id;mutate((cp,ps)=>{ps.push(p);cp.activeCustomProgramId=p.id;});});
     container.querySelectorAll('[data-cp-pick]').forEach(b=>b.onclick=()=>{const [p,d,i]=b.dataset.cpPick.split(':');ui.cpOpen=p;ui.cpDay=d;mutate((cp,ps)=>lookup(ps,p).days.find(x=>x.id===d).exercises.push(cpMakeExercise(Number(i))));});
@@ -506,7 +541,7 @@
       if(['delete','removeDay','removeEx'].includes(a)&&!window.confirm(t('cp_confirm')))return;
       mutate((cp,ps)=>{const p=lookup(ps,pid);if(!p)return;const d=p.days.find(x=>x.id===did);
         if(a==='activate')cp.activeCustomProgramId=pid;
-        if(a==='duplicate'){const copy=JSON.parse(JSON.stringify(p));copy.id=customId();copy.name+=' ('+t('cp_copy')+')';copy.days.forEach(d=>{d.id=customId();d.exercises.forEach(e=>e.id=customId());});ps.push(copy);}
+        if(a==='duplicate'){const copy=JSON.parse(JSON.stringify(p));copy.id=customId();delete copy.databaseId;delete copy.isActive;copy.name+=' ('+t('cp_copy')+')';copy.days.forEach(d=>{d.id=customId();d.exercises.forEach(e=>e.id=customId());});ps.push(copy);}
         if(a==='delete'){ps.splice(ps.indexOf(p),1);if(cp.activeCustomProgramId===pid)cp.activeCustomProgramId=null;}
         if(a==='removeDay'&&d)p.days.splice(p.days.indexOf(d),1);
         if(a==='addEx'&&d)d.exercises.push({id:customId(),name:t('cp_exercise'),muscleGroup:'General',sets:3,reps:10,weight:0,rest:90,rpe:7});

@@ -812,6 +812,227 @@
     return draft;
   }
 
+    // Koneksi database Program Pribadi
+  async function getPersonalProgramConnection(userId) {
+    // Akun demo tetap menggunakan penyimpanan lokal
+    if (userId === 'u_raka' || userId === 'u_bima') {
+      return null;
+    }
+
+    const client = window.supabaseClient;
+
+    if (!client || !client.auth) {
+      throw new Error('Koneksi Supabase belum tersedia.');
+    }
+
+    const { data, error } = await client.auth.getUser();
+
+    if (error) throw error;
+
+    if (!data.user || data.user.id !== userId) {
+      throw new Error('Sesi pengguna tidak valid.');
+    }
+
+    return client;
+  }
+
+    // Membaca Program Pribadi dari Supabase
+  async function loadPersonalPrograms(userId) {
+    const client = await getPersonalProgramConnection(userId);
+
+    // Akun demo tetap menggunakan data lokal
+    if (!client) {
+      return null;
+    }
+
+    const { data, error } = await client
+      .from('workout_programs')
+      .select('id, title, program_data, created_at')
+      .eq('client_id', userId)
+      .is('coach_id', null)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    return data || [];
+  }
+
+    // Menyimpan Program Pribadi ke Supabase
+  async function savePersonalProgram(userId, program, isActive = false) {
+    const client = await getPersonalProgramConnection(userId);
+
+    if (!client) return null;
+
+    const payload = {
+      client_id: userId,
+      coach_id: null,
+      title: program.name,
+      program_data: {
+        ...program,
+        isActive: isActive
+      }
+    };
+
+    const { data, error } = await client
+      .from('workout_programs')
+      .insert(payload)
+      .select('id, title, program_data, created_at')
+      .single();
+
+    if (error) throw error;
+
+    return data;
+  }
+
+    // Mengedit Program Pribadi di Supabase
+  async function updatePersonalProgram(userId, databaseId, program, isActive = false) {
+    const client = await getPersonalProgramConnection(userId);
+
+    if (!client) return null;
+
+    const { data, error } = await client
+      .from('workout_programs')
+      .update({
+        title: program.name,
+        program_data: {
+          ...program,
+          isActive: isActive
+        }
+      })
+      .eq('id', databaseId)
+      .eq('client_id', userId)
+      .is('coach_id', null)
+      .select('id, title, program_data, created_at')
+      .single();
+
+    if (error) throw error;
+
+    return data;
+  }
+
+    // Menghapus Program Pribadi dari Supabase
+  async function deletePersonalProgram(userId, databaseId) {
+    const client = await getPersonalProgramConnection(userId);
+
+    if (!client) return null;
+
+    const { data, error } = await client
+      .from('workout_programs')
+      .delete()
+      .eq('id', databaseId)
+      .eq('client_id', userId)
+      .is('coach_id', null)
+      .select('id')
+      .single();
+
+    if (error) throw error;
+
+    return data;
+  }
+
+    // Mengubah data Supabase menjadi format Program Pribadi REPFIT
+  function mapPersonalProgram(row) {
+    return {
+      ...row.program_data,
+      id: row.program_data.id || row.id,
+      name: row.title,
+      databaseId: row.id,
+      days: row.program_data.days || []
+    };
+  }
+
+  // Sinkronisasi Program Pribadi dari Supabase
+  async function syncPersonalPrograms(userId) {
+    if (userId === 'u_raka' || userId === 'u_bima') {
+      return;
+    }
+
+    const rows = await loadPersonalPrograms(userId);
+
+    if (rows === null) return;
+
+    // Pastikan pengguna belum berganti akun
+    if (getCurrentUser()?.id !== userId) return;
+
+    const programs = rows.map(mapPersonalProgram);
+    const active = programs.find(p => p.isActive === true);
+
+    updateState((draft) => {
+      const profile = draft.clients[userId];
+
+      if (!profile) return;
+
+      // Pertahankan program lokal yang belum dimigrasikan
+      const localPrograms = (profile.customPrograms || [])
+        .filter(p => !p.databaseId)
+        .filter(p => !programs.some(remote => remote.id === p.id));
+
+      profile.customPrograms = [
+        ...programs,
+        ...localPrograms
+      ];
+
+      const previousActive = localPrograms.find(
+        p => p.id === profile.activeCustomProgramId
+      );
+
+      profile.activeCustomProgramId =
+        active?.id || previousActive?.id || null;
+    });
+
+    return programs;
+  }
+
+    // Menyimpan perubahan Program Pribadi
+  async function persistPersonalProgramChanges(userId, before, after) {
+    const previous = before.customPrograms || [];
+    const current = after.customPrograms || [];
+
+    const savedPrograms = [];
+
+    for (const program of current) {
+      const old = previous.find(p => p.id === program.id);
+      const isActive = after.activeCustomProgramId === program.id;
+      const wasActive = before.activeCustomProgramId === program.id;
+
+      const payload = { ...program };
+      delete payload.databaseId;
+      delete payload.isActive;
+
+      let saved;
+
+      if (!program.databaseId) {
+        saved = await savePersonalProgram(
+          userId, payload, isActive
+        );
+      } else if (
+        JSON.stringify(old) !== JSON.stringify(program) ||
+        isActive !== wasActive
+      ) {
+        saved = await updatePersonalProgram(
+          userId, program.databaseId, payload, isActive
+        );
+      }
+
+      savedPrograms.push(
+        saved ? mapPersonalProgram(saved) : program
+      );
+    }
+
+    for (const old of previous) {
+      if (
+        old.databaseId &&
+        !current.some(p => p.id === old.id)
+      ) {
+        await deletePersonalProgram(
+          userId, old.databaseId
+        );
+      }
+    }
+
+    return savedPrograms;
+  }
+
   function getPreferences() {
     try {
       const raw = localStorage.getItem(PREFS_KEY);
@@ -1079,6 +1300,14 @@
     SAMPLE_PHOTOS,
     getState,
     updateState,
+    getPersonalProgramConnection,
+    loadPersonalPrograms,
+    savePersonalProgram,
+    updatePersonalProgram,
+    deletePersonalProgram,
+    mapPersonalProgram,
+    syncPersonalPrograms,
+    persistPersonalProgramChanges,
     getPreferences,
     setPreferences,
     getSession,
