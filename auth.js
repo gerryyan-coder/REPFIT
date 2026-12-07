@@ -82,7 +82,7 @@
     const t = window.REPFIT.I18n.t;
 
     return `
-      <div class="min-h-screen w-full flex flex-col justify-between px-4 py-6 sm:py-8">
+      <div class="rf-auth-screen min-h-screen w-full flex flex-col justify-between px-4 py-6 sm:py-8">
         ${renderTopBarControls()}
 
         <div class="w-full max-w-4xl mx-auto rf-animate-in">
@@ -165,7 +165,7 @@
     const coaches = Store.getCoaches();
 
     return `
-      <div class="min-h-screen w-full flex flex-col px-4 py-6 sm:py-8">
+      <div class="rf-auth-screen min-h-screen w-full flex flex-col px-4 py-6 sm:py-8">
         ${renderTopBarControls()}
 
         <div class="w-full max-w-md mx-auto my-auto rf-animate-in">
