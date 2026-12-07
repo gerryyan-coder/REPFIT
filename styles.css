@@ -746,8 +746,8 @@ main.rf-pb-mobile-nav {
 @media (display-mode: standalone) {
   .rf-auth-screen {
     min-height: 100dvh;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem) !important;
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
   }
